@@ -1,8 +1,16 @@
-// GVAS layout shared with the desktop editor. All offsets are validated before writes.
+// Deep Rock Galactic GVAS layout. All offsets are validated before writes.
 const encoder = new TextEncoder();
 export const MAX_INT = 0x7fffffff;
 export const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const intSize = 4;
+
+export class SaveError extends Error {
+  constructor(code, details = {}) {
+    super(code);
+    this.code = code;
+    this.details = details;
+  }
+}
 
 function bytes(...parts) {
   const result = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
@@ -21,7 +29,7 @@ function uint(value, size = 4) {
 }
 
 function hex(value) {
-  if (!/^[0-9a-f]{32}$/i.test(value)) throw new Error("Invalid schematic identifier.");
+  if (!/^[0-9a-f]{32}$/i.test(value)) throw new SaveError("errorName");
   return Uint8Array.from(value.match(/../g), (pair) => Number.parseInt(pair, 16));
 }
 
@@ -52,14 +60,14 @@ function intPosition(data, name, start = 0, end = data.length) {
   const tag = intTag(name);
   const offset = find(data, tag, start, end);
   if (offset >= 0 && offset + tag.length + intSize > data.length) {
-    throw new Error(`Proprietà incompleta: ${name}.`);
+    throw new SaveError("errorIncomplete", { name });
   }
   return offset < 0 ? null : offset + tag.length;
 }
 
 function requiredInt(data, name, start, end) {
   const position = intPosition(data, name, start, end);
-  if (position === null) throw new Error(`Proprietà mancante: ${name}.`);
+  if (position === null) throw new SaveError("errorMissing", { name });
   return position;
 }
 
@@ -73,11 +81,11 @@ function findResourceFields(data, view, resources) {
   const typeOffset = sizeOffset + 8;
   const payload = typeOffset + types.length;
   if (find(data, types, typeOffset, payload) !== typeOffset || size < 8 || payload + size > data.length) {
-    throw new Error("Formato della mappa risorse non supportato.");
+    throw new SaveError("errorResourceMap");
   }
   const removed = view.getUint32(payload, true);
   const count = view.getUint32(payload + 4, true);
-  if (removed || size !== 8 + count * 20) throw new Error("Mappa risorse incompleta.");
+  if (removed || size !== 8 + count * 20) throw new SaveError("errorResourceMap");
   const names = new Map(Object.entries(resources).map(([name, id]) => [id, name]));
   const fields = {};
   for (let offset = payload + 8; offset < payload + size; offset += 20) {
@@ -99,12 +107,12 @@ function guidArray(data, view, position, tag, end) {
   const payload = sizeOffset + 8 + structType.length + 1;
   const arrayEnd = payload + size;
   if (arrayEnd > end || find(data, structType, sizeOffset + 8, payload) !== sizeOffset + 8) {
-    throw new Error("Inventario Forge incompleto.");
+    throw new SaveError("errorForge");
   }
   const count = view.getUint32(payload, true);
   const start = arrayEnd - count * 16;
   if (size !== tag.length + 39 + count * 16 || start < payload + 4) {
-    throw new Error("Formato della lista schemi non supportato.");
+    throw new SaveError("errorForge");
   }
   return { end: arrayEnd, ids: Array.from({ length: count }, (_, index) => guid(data, start + index * 16)) };
 }
@@ -117,7 +125,7 @@ function forgeFields(data, view) {
   const size = Number(view.getBigUint64(sizeOffset, true));
   const payload = sizeOffset + 8 + nameTag("SchematicSave").length + 17;
   const end = payload + size;
-  if (end > data.length) throw new Error("Sezione Forge incompleta.");
+  if (end > data.length) throw new SaveError("errorForge");
   const forgedPosition = find(data, forgedTag, payload, end);
   const forged = forgedPosition < 0 ? null : guidArray(data, view, forgedPosition, forgedTag, end);
   const ownedPosition = find(data, ownedTag, forged?.end ?? payload, end);
@@ -138,7 +146,7 @@ function validateInventory(save, owned) {
   for (const id of owned) {
     const count = (counts.get(id) ?? 0) + 1;
     const limit = Math.max(allowed.get(id) ?? 0, forged.has(id) ? 0 : 1);
-    if (count > limit) throw new Error("Non puoi aggiungere un duplicato o uno schema già forgiato.");
+    if (count > limit) throw new SaveError("errorDuplicate");
     counts.set(id, count);
   }
 }
@@ -157,8 +165,8 @@ function findWeapons(data, view) {
 }
 
 export function readSave(data, format, catalog) {
-  if (data.length > MAX_FILE_BYTES) throw new Error("Il file supera il limite di 64 MB.");
-  if (find(data, encoder.encode("GVAS"), 0, 4) !== 0) throw new Error("Seleziona un salvataggio Deep Rock Galactic in formato GVAS.");
+  if (data.length > MAX_FILE_BYTES) throw new SaveError("errorLimit");
+  if (find(data, encoder.encode("GVAS"), 0, 4) !== 0) throw new SaveError("errorInvalidFile");
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const fields = new Map();
   const values = {};
@@ -166,7 +174,7 @@ export function readSave(data, format, catalog) {
     if (offset !== null) fields.set(key, { offset, type });
     const value = offset === null ? 0 : type === "float"
       ? Math.trunc(view.getFloat32(offset, true)) : view.getInt32(offset, true);
-    if (!Number.isFinite(value) || value < 0) throw new Error(`Valore del salvataggio non valido: ${key}.`);
+    if (!Number.isFinite(value) || value < 0) throw new SaveError("errorBadValue", { field: key });
     values[key] = value;
   }
   add("credits", requiredInt(data, "Credits"));
@@ -176,7 +184,7 @@ export function readSave(data, format, catalog) {
   for (const [dwarf, identifier] of Object.entries(format.dwarves)) {
     const tag = bytes(hex(identifier), intTag("XP"));
     const start = find(data, tag);
-    if (start < 0) throw new Error(`Progressione mancante: ${dwarf}.`);
+    if (start < 0) throw new SaveError("errorDwarf", { name: dwarf });
     const xp = requiredInt(data, "XP", start + 16, start + 64);
     const promotion = requiredInt(data, "TimesRetired", xp + 4, xp + 120);
     add(`${dwarf}:xp`, xp);
@@ -202,18 +210,18 @@ export function writeSave(save, edits, format, catalog) {
   let insertPerks = null;
   for (const [key, value] of Object.entries(edits.values)) {
     if (value === save.values[key]) continue;
-    if (!Number.isSafeInteger(value) || value < 0 || value > MAX_INT) throw new Error(`Valore fuori intervallo: ${key}.`);
+    if (!Number.isSafeInteger(value) || value < 0 || value > MAX_INT) throw new SaveError("errorRange", { field: key });
     const field = save.fields.get(key);
     if (!field) {
-      if (key !== "perks") throw new Error(`Campo assente nel salvataggio: ${key}.`);
+      if (key !== "perks") throw new SaveError("errorMissing", { field: key });
       insertPerks = value;
     } else if (field.type === "float") {
-      if (Math.fround(value) !== value) throw new Error(`Valore troppo grande per ${key}. Scegli un importo più piccolo.`);
+      if (Math.fround(value) !== value) throw new SaveError("errorFloat", { field: key });
       view.setFloat32(field.offset, value, true);
     } else {
       view.setInt32(field.offset, value, true);
       if (field.type === "promotion") {
-        if (value * 25 > MAX_INT) throw new Error("Numero di promozioni fuori intervallo.");
+        if (value * 25 > MAX_INT) throw new SaveError("errorRange", { field: key });
         view.setInt32(field.retired, value * 25, true);
       }
     }
@@ -231,7 +239,7 @@ export function writeSave(save, edits, format, catalog) {
   }
   if (edits.owned.join(",") !== save.owned.join(",")) {
     const forge = save.forge;
-    if (!forge?.editable) throw new Error("Forgia uno schema nel gioco per abilitare l'inventario.");
+    if (!forge?.editable) throw new SaveError("forgeRequired");
     validateInventory(save, edits.owned);
     let entry = new Uint8Array();
     if (edits.owned.length) {
@@ -245,13 +253,13 @@ export function writeSave(save, edits, format, catalog) {
   }
   if (insertPerks !== null) {
     const position = find(output, bytes(nameTag("UnLockedMissions"), arrayType));
-    if (position < 0) throw new Error("Questo salvataggio non contiene una sezione perk compatibile.");
+    if (position < 0) throw new SaveError("errorNoPerks");
     output = bytes(output.subarray(0, position), intTag("PerkPoints"), uint(insertPerks), output.subarray(position));
   }
   const checked = readSave(output, format, catalog);
   if (Object.entries(edits.values).some(([key, value]) => checked.values[key] !== value) ||
       checked.owned.join(",") !== edits.owned.join(",")) {
-    throw new Error("La verifica del salvataggio esportato non è riuscita.");
+    throw new SaveError("errorVerify");
   }
   return output;
 }

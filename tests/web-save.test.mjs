@@ -11,7 +11,7 @@ const fixture = (name = "sample.sav") => new Uint8Array(fs.readFileSync(`tests/$
 const parse = (data) => readSave(data, format, catalog);
 const write = (save, edits) => writeSave(save, edits, format, catalog);
 
-test("reads the desktop reference fixture and preserves its bytes on a no-op", () => {
+test("reads the reference fixture and preserves its bytes on a no-op", () => {
   const data = fixture();
   const save = parse(data);
   assert.equal(save.values.credits, 60044);
@@ -26,7 +26,7 @@ test("reads the desktop reference fixture and preserves its bytes on a no-op", (
 test("keeps single-season saves usable and rejects unrelated data", () => {
   assert.deepEqual(parse(fixture("sample_issue97.sav")).seasons, [4]);
   assert.deepEqual(parse(fixture("sample_missing_all_but_one_season.sav")).seasons, [1]);
-  assert.throws(() => parse(new Uint8Array([0, 0, 0, 0])), /GVAS/);
+  assert.throws(() => parse(new Uint8Array([0, 0, 0, 0])), { code: "errorInvalidFile" });
 });
 
 test("round-trips edits to resources, promotions, maintenance and schematics", () => {
@@ -58,7 +58,7 @@ test("calculates derived levels and refuses values the resource field cannot sto
   assert.deepEqual(splitXp(132020, format.xpTable), { level: 14, remainder: 15020 });
   const save = parse(fixture());
   assert.throws(() => write(save, { values: { ...save.values, BISMOR: 2 ** 24 + 1 },
-    owned: save.owned }), /piccolo/);
+    owned: save.owned }), { code: "errorFloat" });
 });
 
 test("preserves duplicate inventory entries already present in the input", () => {
@@ -71,5 +71,5 @@ test("preserves duplicate inventory entries already present in the input", () =>
   const id = Object.entries(catalog.items.Weapons).find(([, item]) => item.name === "Shell Shocker")[0];
   const owned = [...save.owned, id];
   assert.deepEqual(parse(write(save, { values: save.values, owned })).owned, owned);
-  assert.throws(() => write(save, { values: save.values, owned: [...owned, id] }), /duplicato/);
+  assert.throws(() => write(save, { values: save.values, owned: [...owned, id] }), { code: "errorDuplicate" });
 });

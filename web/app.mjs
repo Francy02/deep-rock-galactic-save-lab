@@ -1,31 +1,33 @@
-import { MAX_FILE_BYTES, MAX_INT, readSave, splitXp, writeSave } from "./save.mjs";
+import { MAX_FILE_BYTES, MAX_INT, SaveError, readSave, splitXp, writeSave } from "./save.mjs";
+import { chooseLocale, languages, translate } from "./i18n.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const page = $("#editor-page");
 const dialog = $("#dialog");
 const picker = $("#file-picker");
-const numbers = new Intl.NumberFormat("it-IT");
+let locale = "en";
+let numbers = new Intl.NumberFormat(locale);
+const t = (key, values) => translate(locale, key, values);
+const displayedErrors = new Map();
 const resources = {
-  credits: "Crediti", perks: "Punti perk", CORES: "Blank Matrix Cores", DATA: "Data Cells",
+  CORES: "Blank Matrix Cores", DATA: "Data Cells",
   ERROR: "Error Cubes", PHAZ: "Phazyonite", BISMOR: "Bismor", CROPPA: "Croppa",
   ENOR: "Enor Pearl", JADIZ: "Jadiz", MAGNITE: "Magnite", UMANITE: "Umanite",
   BARLEY: "Barley Bulb", MALT: "Malt Star", STARCH: "Starch Nut", YEAST: "Yeast Cone",
 };
 const groups = {
-  "Valute e risorse speciali": ["credits", "perks", "CORES", "PHAZ", "DATA", "ERROR"],
-  "Minerali": ["BISMOR", "CROPPA", "ENOR", "JADIZ", "MAGNITE", "UMANITE"],
-  "Ingredienti da birrificio": ["BARLEY", "MALT", "STARCH", "YEAST"],
+  currencies: ["credits", "perks", "CORES", "PHAZ", "DATA", "ERROR"],
+  minerals: ["BISMOR", "CROPPA", "ENOR", "JADIZ", "MAGNITE", "UMANITE"],
+  brewing: ["BARLEY", "MALT", "STARCH", "YEAST"],
 };
 const categories = {
-  Weapons: "Overclock armi", "Weapon Skins": "Skin armi", "Victory Moves": "Pose di vittoria",
-  "Cosmetic - Beard": "Barbe", "Cosmetic - Headwear": "Copricapi",
-  "Cosmetic - Moustache": "Baffi", "Cosmetic - Sideburns": "Basette", Unknown: "Sconosciuti",
+  Weapons: "catWeapons", "Weapon Skins": "catSkins", "Victory Moves": "catMoves",
+  "Cosmetic - Beard": "catBeards", "Cosmetic - Headwear": "catHeadwear",
+  "Cosmetic - Moustache": "catMoustaches", "Cosmetic - Sideburns": "catSideburns", Unknown: "catUnknown",
 };
-const statusNames = { available: "Da acquisire", owned: "Da forgiare", forged: "Forgiato" };
+const statusNames = { available: "unacquired", owned: "unforged", forged: "forged" };
 const headings = {
-  resources: ["Risorse", "Modifica crediti, minerali e ingredienti presenti nel salvataggio."],
-  progress: ["Progressione", "Gestisci i livelli delle classi e il Performance Pass."],
-  forge: ["Forgia", "Cerca gli schemi per nome, arma o classe e organizza l’inventario."],
+  resources: "resourceDescription", progress: "progressDescription", forge: "forgeDescription",
 };
 const classes = ["Driller", "Engineer", "Gunner", "Scout"];
 const pageSize = 12;
@@ -58,9 +60,13 @@ function announce(message) {
   $("#announcement").textContent = message;
 }
 
-function showError(message, target = $("#error")) {
-  target.textContent = message;
-  target.hidden = !message;
+function showError(error, target = $("#error")) {
+  if (error) displayedErrors.set(target, error);
+  else displayedErrors.delete(target);
+  const details = error instanceof SaveError ? error.details : {};
+  const name = details.field ? labelFor(details.field) : details.name;
+  target.textContent = error ? t(error instanceof SaveError ? error.code : "errorGeneric", { name }) : "";
+  target.hidden = !error;
 }
 
 function download(data, name) {
@@ -73,13 +79,15 @@ function download(data, name) {
 }
 
 function labelFor(key) {
+  if (key === "credits") return t("credits");
+  if (key === "perks") return t("perkPoints");
   if (resources[key]) return resources[key];
   if (key.startsWith("season:")) {
     const [, season, field] = key.split(":");
-    return `Season ${String(season).padStart(2, "0")} · ${field === "xp" ? "XP" : "Scrip"}`;
+    return `${t("seasonPattern", { number: String(season).padStart(2, "0") })} · ${field === "xp" ? "XP" : "Scrip"}`;
   }
   const [dwarf, field] = key.split(":");
-  return `${dwarf} · ${field === "xp" ? "XP" : "Promozioni"}`;
+  return field ? `${dwarf} · ${field === "xp" ? "XP" : t("promotions")}` : key;
 }
 
 function changeList() {
@@ -88,9 +96,9 @@ function changeList() {
   const changes = Object.entries(edited).flatMap(([key, value]) => value === save.values[key] ? []
     : [`${labelFor(key)}: ${numbers.format(save.values[key])} → ${numbers.format(value)}`]);
   const original = new Set(save.owned);
-  for (const id of owned) if (!original.has(id)) changes.push(`Aggiunto: ${items.get(id)?.name ?? id}`);
-  for (const id of original) if (!owned.has(id)) changes.push(`Rimosso: ${items.get(id)?.name ?? id}`);
-  if (maxWeapons) changes.push("Manutenzione armi impostata al massimo");
+  for (const id of owned) if (!original.has(id)) changes.push(t("added", { name: items.get(id)?.name ?? id }));
+  for (const id of original) if (!owned.has(id)) changes.push(t("removed", { name: items.get(id)?.name ?? id }));
+  if (maxWeapons) changes.push(t("maintenanceMaxed"));
   return changes;
 }
 
@@ -98,11 +106,9 @@ function updateSummary() {
   const changes = changeList();
   const current = editSignature();
   const exported = Boolean(changes.length && current === session.exported);
-  $("#save-status").textContent = session.demo ? "Modalità demo"
-    : exported ? "Copia scaricata" : changes.length ? "Modifiche da esportare" : "Salvataggio aperto";
+  $("#save-status").textContent = t(exported ? "exported" : changes.length ? "changesPending" : "loaded");
   $("#change-count").textContent = changes.length;
   $("#review").disabled = !changes.length;
-  $("#backup").disabled = session.demo;
   return { changes, exported };
 }
 
@@ -119,7 +125,7 @@ function numberField(label, value, onValue, max = MAX_INT, min = 0) {
   const input = el("input", { type: "number", min, max, step: 1, inputmode: "numeric", "aria-label": label });
   if (value === undefined) {
     input.disabled = true;
-    input.placeholder = "Assente";
+    input.placeholder = t("absent");
     return input;
   }
   input.value = value;
@@ -155,8 +161,8 @@ function selectField(label, pairs, selected, callback) {
 
 function renderResources() {
   return el("div", { class: "cards" }, ...Object.entries(groups).map(([title, keys]) => (
-    card(title, el("div", { class: "fields" }, ...keys.map((key) => (
-      el("label", { class: "field" }, el("span", {}, resources[key]), valueField(key))
+    card(t(title), el("div", { class: "fields" }, ...keys.map((key) => (
+      el("label", { class: "field" }, el("span", {}, labelFor(key)), valueField(key))
     ))))
   )));
 }
@@ -168,21 +174,21 @@ function dwarfCard(dwarf) {
   const maxLevel = table.length;
   const lastRank = format.promotionRanks.length - 1;
   const start = splitXp(session.edited[xpKey], table);
-  const level = numberField(`Livello ${dwarf}`, start.level, (value) => {
+  const level = numberField(t("dwarfLevel", { name: dwarf }), start.level, (value) => {
     const current = splitXp(session.edited[xpKey], table);
     if (value !== current.level) applyXp(table[value - 1]);
   }, maxLevel, 1);
-  const levelXp = numberField(`XP nel livello ${dwarf}`, start.remainder, (value) => {
+  const levelXp = numberField(t("dwarfXp", { name: dwarf }), start.remainder, (value) => {
     const current = splitXp(session.edited[xpKey], table);
     applyXp(Math.min(table[maxLevel - 1], table[current.level - 1] + value));
   }, table[maxLevel - 1]);
   const total = el("span", { class: "muted" });
-  const progress = el("progress", { "aria-label": `Verso il prossimo livello di ${dwarf}`, max: "1", value: "0" });
+  const progress = el("progress", { "aria-label": t("dwarfNext", { name: dwarf }), max: "1", value: "0" });
   const ranks = format.promotionRanks.slice(0, lastRank)
-    .map((name, value) => [value, value === 0 ? "Nessuna" : name]);
+    .map((name, value) => [value, value === 0 ? t("none") : name]);
   const originalPromotion = session.save.values[promoKey];
-  if (originalPromotion >= lastRank) ranks.push([originalPromotion, `Leggendario 3+ (${originalPromotion})`]);
-  const promotions = selectField(`Promozione ${dwarf}`, ranks,
+  if (originalPromotion >= lastRank) ranks.push([originalPromotion, t("legendaryRank", { count: originalPromotion })]);
+  const promotions = selectField(t("dwarfPromotion", { name: dwarf }), ranks,
     session.edited[promoKey], (value) => setValue(promoKey, Number(value)));
   function applyXp(value) {
     setValue(xpKey, value);
@@ -194,26 +200,25 @@ function dwarfCard(dwarf) {
     level.value = current.level;
     levelXp.value = current.remainder;
     levelXp.disabled = current.level === maxLevel;
-    total.textContent = `${numbers.format(xp)} XP totali`;
+    total.textContent = t("totalXp", { xp: numbers.format(xp) });
     progress.max = current.level === maxLevel ? 1 : table[current.level] - table[current.level - 1];
     progress.value = current.level === maxLevel ? 1 : current.remainder;
   }
   sync();
   const result = card(dwarf, total, el("div", { class: "progress-track" }, progress),
-    el("div", { class: "pair" }, el("label", {}, "Livello", level), el("label", {}, "XP nel livello", levelXp)),
-    el("label", { class: "field promotion" }, "Promozione", promotions));
+    el("div", { class: "pair" }, el("label", {}, t("level"), level), el("label", {}, t("progressXp"), levelXp)),
+    el("label", { class: "field promotion" }, t("promotion"), promotions));
   result.classList.add("dwarf-card", `dwarf-${dwarf.toLowerCase()}`);
   return result;
 }
 
 function seasonCard() {
-  if (!session.save.seasons.length) return card("Performance Pass", el("p", { class: "muted" },
-    "Il salvataggio non contiene progressi stagionali."));
+  if (!session.save.seasons.length) return card(t("performancePass"), el("p", { class: "muted" }, t("seasonAbsent")));
   const fields = el("div", { class: "fields pass-fields" });
   const seasons = session.save.seasons.map((number) => [
-    number, `Season ${String(number).padStart(2, "0")} · ${format.seasons[number]}`,
+    number, `${t("seasonPattern", { number: String(number).padStart(2, "0") })} · ${format.seasons[number]}`,
   ]);
-  const select = selectField("Stagione", seasons, session.season, (number) => {
+  const select = selectField(t("seasonLabel"), seasons, session.season, (number) => {
     session.season = Number(number);
     renderFields();
   });
@@ -222,9 +227,9 @@ function seasonCard() {
     const scripKey = `season:${session.season}:scrip`;
     const perLevel = format.seasonXpPerLevel;
     const maxLevel = Math.floor(MAX_INT / perLevel);
-    const level = numberField("Livello del Performance Pass", Math.floor(session.edited[xpKey] / perLevel),
+    const level = numberField(t("passLevel"), Math.floor(session.edited[xpKey] / perLevel),
       (value) => applyXp(value, remainder.valueAsNumber), maxLevel);
-    const remainder = numberField("XP del Performance Pass nel livello", session.edited[xpKey] % perLevel,
+    const remainder = numberField(t("passXp"), session.edited[xpKey] % perLevel,
       (value) => applyXp(level.valueAsNumber, value), perLevel - 1);
     function applyXp(levelValue, progressValue) {
       if (!Number.isInteger(levelValue) || !Number.isInteger(progressValue)) return;
@@ -233,25 +238,25 @@ function seasonCard() {
       remainder.value = xp % perLevel;
     }
     fields.replaceChildren(
-      el("div", { class: "pair" }, el("label", {}, "Livello", level), el("label", {}, "XP nel livello", remainder)),
+      el("div", { class: "pair" }, el("label", {}, t("level"), level), el("label", {}, t("progressXp"), remainder)),
       el("label", { class: "field" }, "Scrip", valueField(scripKey)),
     );
   }
   renderFields();
-  return card("Performance Pass", select, fields);
+  return card(t("performancePass"), select, fields);
 }
 
 function renderProgress() {
   const hasWeapons = session.save.weapons.some((weapon) => weapon.level < 9);
-  const button = action(session.maxWeapons ? "Ripristina manutenzione" : "Massimizza manutenzione", () => {
+  const button = action(t(session.maxWeapons ? "resetMaintenance" : "maxMaintenance"), () => {
     session.maxWeapons = !session.maxWeapons;
-    button.textContent = session.maxWeapons ? "Ripristina manutenzione" : "Massimizza manutenzione";
+    button.textContent = t(session.maxWeapons ? "resetMaintenance" : "maxMaintenance");
     updateSummary();
   }, { disabled: !hasWeapons });
   return el("div", { class: "stack" },
     el("div", { class: "cards" }, ...classes.map(dwarfCard)),
-    el("div", { class: "cards" }, seasonCard(), card("Manutenzione armi",
-      el("p", { class: "muted" }, hasWeapons ? "Assegna l’XP ai livelli di manutenzione rimanenti." : "Nessuna arma disponibile da potenziare."), button)));
+    el("div", { class: "cards" }, seasonCard(), card(t("weaponMaintenance"),
+      el("p", { class: "muted" }, t(hasWeapons ? "maintDescription" : "maintAbsent")), button)));
 }
 
 function addMaterials(button) {
@@ -269,7 +274,7 @@ function addMaterials(button) {
     }
   }
   updateSummary();
-  const label = changed ? "Materiali aggiunti" : "Nessun materiale disponibile";
+  const label = t(changed ? "materialsAdded" : "materialsUnavailable");
   button.textContent = label;
   button.disabled = true;
   announce(label);
@@ -280,15 +285,15 @@ function renderForge() {
   const count = el("span", { class: "muted", role: "status" });
   const toolbar = el("div", { class: "forge-tools" });
   const controls = el("div", { class: "forge-filters" });
-  const search = el("input", { type: "search", placeholder: "Es. Elemental Primer", "aria-label": "Cerca schemi" });
+  const search = el("input", { type: "search", placeholder: t("searchExample"), "aria-label": t("searchSchematics") });
   search.value = filters.search;
   const selectOptions = [
-    ["Categoria", "category", Object.entries(categories)],
-    ["Classe", "dwarf", classes.map((name) => [name, name])],
-    ["Stato", "status", Object.entries(statusNames)],
+    [t("category"), "category", Object.entries(categories).map(([key, label]) => [key, t(label)])],
+    [t("dwarfClass"), "dwarf", classes.map((name) => [name, name])],
+    [t("status"), "status", Object.entries(statusNames).map(([key, label]) => [key, t(label)])],
   ];
-  controls.append(el("label", {}, "Cerca", search), ...selectOptions.map(([label, key, options]) =>
-    el("label", {}, label, selectField(label, [["", "Tutti"], ...options], filters[key], (value) => {
+  controls.append(el("label", {}, t("search"), search), ...selectOptions.map(([label, key, options]) =>
+    el("label", {}, label, selectField(label, [["", t("all")], ...options], filters[key], (value) => {
       filters[key] = value;
       filters.index = 0;
       renderList();
@@ -299,13 +304,13 @@ function renderForge() {
     filters.index = 0;
     renderList();
   });
-  const materials = action("Aggiungi materiali di forgiatura", () => addMaterials(materials));
+  const materials = action(t("addMaterials"), () => addMaterials(materials));
   toolbar.append(materials);
   const pager = el("div", { class: "pager" }, count);
-  const previous = action("Indietro", () => { filters.index--; renderList(); });
-  const next = action("Avanti", () => { filters.index++; renderList(); });
+  const previous = action(t("prev"), () => { filters.index--; renderList(); });
+  const next = action(t("next"), () => { filters.index++; renderList(); });
   pager.append(previous, next);
-  const forgeAvailable = session.demo || session.save.forge?.editable;
+  const forgeAvailable = session.save.forge?.editable;
   function renderList(focusId = null) {
     const forged = new Set(session.save.forged);
     const owned = new Set(session.owned);
@@ -325,35 +330,38 @@ function renderForge() {
     const slices = results.slice(start, start + pageSize);
     list.replaceChildren(...slices.map((item) => {
       const remove = item.status === "owned";
-      const detail = [item.weapon || categories[item.category], item.dwarf].filter(Boolean).join(" · ");
-      const button = action(remove ? "Rimuovi" : "Aggiungi", () => {
+      const detail = [item.weapon || t(categories[item.category]), item.dwarf].filter(Boolean).join(" · ");
+      const button = action(t(remove ? "remove" : "add"), () => {
         if (remove) session.owned = session.owned.filter((id) => id !== item.id);
         else session.owned.push(item.id);
         updateSummary();
         renderList(item.id);
-        announce(remove ? `${item.name} rimosso` : `${item.name} aggiunto`);
+        announce(t(remove ? "removed" : "added", { name: item.name }));
       }, { disabled: !forgeAvailable || item.status === "forged", "data-id": item.id,
-        "aria-label": `${remove ? "Rimuovi" : "Aggiungi"} ${item.name}` });
+        "aria-label": t(remove ? "removeItem" : "addItem", { name: item.name }) });
       return el("div", { class: "forge-row" },
         el("span", {}, el("strong", {}, item.name), el("small", {}, detail)),
-        el("span", { class: `status ${item.status}` }, statusNames[item.status]), button);
+        el("span", { class: `status ${item.status}` }, t(statusNames[item.status])), button);
     }));
-    if (!results.length) list.append(el("p", { class: "muted" }, "Nessuno schema corrisponde ai filtri."));
-    count.textContent = results.length ? `${start + 1}–${start + slices.length} di ${results.length} schemi` : "0 schemi";
+    if (!results.length) list.append(el("p", { class: "muted" }, t("noMatches")));
+    count.textContent = results.length ? t("resultCount", {
+      first: numbers.format(start + 1), last: numbers.format(start + slices.length), total: numbers.format(results.length),
+    }) : "";
     previous.disabled = filters.index === 0;
     next.disabled = filters.index === last;
     materials.disabled = !session.owned.length;
-    materials.textContent = "Aggiungi materiali di forgiatura";
+    materials.textContent = t("addMaterials");
     if (focusId) (list.querySelector(`[data-id="${focusId}"]`) ?? search).focus();
   }
   renderList();
-  return card("Catalogo degli schemi", controls,
-    forgeAvailable ? "" : el("p", { class: "notice" }, "Forgia almeno uno schema nel gioco per abilitare l’inventario."),
+  return card(t("catalog"), controls,
+    forgeAvailable ? "" : el("p", { class: "notice" }, t("forgeRequired")),
     list, pager, toolbar);
 }
 
 function renderPage() {
-  const [title, description] = headings[session.page];
+  const title = t(session.page);
+  const description = t(headings[session.page]);
   for (const tab of document.querySelectorAll("[data-page]")) {
     const active = tab.dataset.page === session.page;
     tab.setAttribute("aria-selected", String(active));
@@ -367,8 +375,8 @@ function renderPage() {
   );
 }
 
-function start(save, name, demo = false) {
-  session = { save, name, demo, page: "resources", season: save.seasons.at(-1), maxWeapons: false,
+function start(save, name) {
+  session = { save, name, page: "resources", season: save.seasons.at(-1), maxWeapons: false,
     edited: { ...save.values }, owned: [...save.owned], exported: "" };
   Object.assign(filters, { search: "", category: "", dwarf: "", status: "", index: 0 });
   $("#welcome").hidden = true;
@@ -384,34 +392,72 @@ async function openFile(file) {
   if (!file) return;
   try {
     await ready;
-    if (file.size > MAX_FILE_BYTES) throw new Error("Il file supera il limite di 64 MB.");
+    if (file.size > MAX_FILE_BYTES) throw new SaveError("errorLimit");
     const data = new Uint8Array(await file.arrayBuffer());
     if (request !== openRequest) return;
     const parsed = readSave(data, format, catalog);
-    if (session && !session.demo) {
+    if (session) {
       const { changes, exported } = updateSummary();
-      if (changes.length && !exported && !window.confirm("Aprire questo file e perdere le modifiche non esportate?")) return;
+      if (changes.length && !exported && !window.confirm(t("discard"))) return;
     }
-    showError("");
+    showError(null);
     start(parsed, file.name);
-    announce("Salvataggio aperto");
+    announce(t("opened"));
   } catch (error) {
-    if (request === openRequest) showError(error.message);
+    if (request === openRequest) showError(error);
   }
 }
 
-function demo() {
-  const values = { credits: 62480, perks: 8, "season:7:xp": 63875, "season:7:scrip": 12 };
-  const amounts = [284, 468, 239, 518, 806, 126, 14, 33, 22, 46, 3, 5, 92, 163];
-  Object.keys(format.resources).forEach((key, index) => { values[key] = amounts[index]; });
-  classes.forEach((name, index) => {
-    values[`${name}:xp`] = [219500, 27300, 52620, 118900][index];
-    values[`${name}:promo`] = [2, 0, 0, 1][index];
-  });
-  const weapons = [...items.values()].filter((item) => item.category === "Weapons");
-  start({ values, seasons: [7], owned: weapons.slice(0, 4).map(({ id }) => id),
-    forged: weapons.slice(4, 9).map(({ id }) => id), weapons: [] }, "Salvataggio dimostrativo", true);
+function renderReview() {
+  $("#review-list").replaceChildren(...changeList().map((change) => el("li", {}, change)));
 }
+
+function applyLanguage(nextLocale) {
+  locale = nextLocale;
+  numbers = new Intl.NumberFormat(locale);
+  document.documentElement.lang = locale;
+  document.title = t("title");
+  $("meta[name=description]").setAttribute("content", t("description"));
+  $("#current-language").textContent = languages[locale];
+  for (const link of document.querySelectorAll("[data-locale]")) {
+    if (link.dataset.locale === locale) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
+  }
+  for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+  for (const node of document.querySelectorAll("[data-i18n-aria]")) {
+    node.setAttribute("aria-label", t(node.dataset.i18nAria));
+  }
+  $("#season-number").textContent = t("seasonPattern", { number: "07" });
+  if (session) {
+    updateSummary();
+    renderPage();
+    if (dialog.open) renderReview();
+  }
+  for (const [target, error] of displayedErrors) showError(error, target);
+}
+
+const preferenceKey = "deep-rock-save-lab-language";
+let preferred;
+try { preferred = localStorage.getItem(preferenceKey); } catch { /* Storage is optional. */ }
+applyLanguage(chooseLocale({
+  pageLocale: document.documentElement.lang,
+  automatic: document.documentElement.dataset.automaticLanguage === "true",
+  preferred, browserLanguages: navigator.languages?.length ? navigator.languages : [navigator.language],
+}));
+const languageMenu = $(".language-switch");
+for (const link of languageMenu.querySelectorAll("[data-locale]")) link.href = link.href;
+$("#license").href = new URL("LICENSE", import.meta.url);
+languageMenu.addEventListener("click", (event) => {
+  const link = event.target.closest("[data-locale]");
+  if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const nextLocale = link.dataset.locale;
+  try { localStorage.setItem(preferenceKey, nextLocale); } catch { /* Storage is optional. */ }
+  history.replaceState(null, "", link.href);
+  applyLanguage(nextLocale);
+  languageMenu.open = false;
+  languageMenu.querySelector("summary").focus();
+});
 
 document.querySelectorAll("[data-open]").forEach((button) => button.addEventListener("click", () => picker.click()));
 picker.addEventListener("change", () => {
@@ -450,12 +496,8 @@ tabs.forEach((tab, index) => {
 $("#backup").addEventListener("click", () => download(session.save.data,
   `${session.name.replace(/\.sav$/i, "")}.original.sav`));
 $("#review").addEventListener("click", () => {
-  const { changes } = updateSummary();
-  $("#review-intro").textContent = session.demo ? "La demo consente di provare le modifiche senza esportare un file."
-    : "Controlla le modifiche prima di scaricare la copia.";
-  $("#review-list").replaceChildren(...changes.map((change) => el("li", {}, change)));
-  $("#export").disabled = session.demo;
-  showError("", $("#review-error"));
+  renderReview();
+  showError(null, $("#review-error"));
   dialog.showModal();
 });
 $("#close-dialog").addEventListener("click", () => dialog.close());
@@ -467,7 +509,7 @@ $("#reset").addEventListener("click", () => {
   updateSummary();
   renderPage();
   $("#save-name").focus();
-  announce("Modifiche annullate");
+  announce(t("resetDone"));
 });
 $("#export").addEventListener("click", () => {
   try {
@@ -477,30 +519,22 @@ $("#export").addEventListener("click", () => {
     session.exported = editSignature();
     dialog.close();
     updateSummary();
-    announce("Copia modificata scaricata");
+    announce(t("downloaded"));
   } catch (error) {
-    showError(error.message, $("#review-error"));
+    showError(error, $("#review-error"));
   }
 });
 window.addEventListener("beforeunload", (event) => {
-  if (!session || session.demo) return;
+  if (!session) return;
   const changes = changeList();
   if (changes.length && editSignature() !== session.exported) {
     event.preventDefault();
     event.returnValue = "";
   }
 });
-$("#demo").addEventListener("click", async () => {
-  try { await ready; demo(); } catch (error) { showError(error.message); }
-});
-if (location.hostname.endsWith(".github.io")) {
-  const repo = location.pathname.split("/").filter(Boolean)[0];
-  if (repo) $("#source").href = `https://github.com/${location.hostname.split(".")[0]}/${repo}`;
-}
-
 async function loadJson(name) {
   const response = await fetch(new URL(name, import.meta.url));
-  if (!response.ok) throw new Error("Impossibile caricare il catalogo. Ricarica la pagina.");
+  if (!response.ok) throw new SaveError("errorCatalog");
   return response.json();
 }
 
@@ -511,4 +545,4 @@ const ready = Promise.all([loadJson("save-format.json"), loadJson("game_data.jso
     Object.entries(entries).map(([id, item]) => [id, { ...item, category, id }]),
   ).sort(([, a], [, b]) => a.name.localeCompare(b.name)));
 });
-ready.catch(() => showError("Impossibile inizializzare l’editor. Ricarica la pagina."));
+ready.catch(() => showError(new SaveError("errorCatalog")));

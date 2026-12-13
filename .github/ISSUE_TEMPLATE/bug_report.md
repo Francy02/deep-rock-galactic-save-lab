@@ -1,59 +1,26 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-title: "[Bug] - ..."
-labels: 'Status: Pending, Type: Bug'
-assignees: AnthonyMichaelTDM
-
+about: Report a problem with the Save Lab web editor
+title: ""
+labels: bug
 ---
 
-## Report
+## What happened?
 
-### Describe the bug
+Describe the problem and include any error message from the web editor.
 
-A clear and concise description of what the bug is, including any error messages you may have received.
+## How can it be reproduced?
 
-Include any relevant screenshots or videos if possible, they can be very helpful in diagnosing the issue.
+1.
+2.
+3.
 
-### To Reproduce
+## What did you expect?
 
-Steps to reproduce the behavior:
+## Environment
 
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+- Browser and version
+- Operating system
+- Deep Rock Galactic season and platform
 
-### Expected behavior
-
-A clear and concise description of what you expected to happen.
-
-## Context
-
-### Save File
-
-attach a copy of your save file from BEFORE any edits were attempted
-
-### Environment
-
-- OS: [e.g. Windows10]
-- Python Version: [e.g. 3.10.14] (if running from source)
-
-### Additional context
-
-Add any other context about the problem here.
-
-For example, if your issue is similar to an existing issue, you can link it here and explain how your issue is different. (this will help prevent your issue from being closed as a duplicate)
-
-## Checklist
-
-- [x] I know how to use check boxes
-- [ ] I am using the most recent version of the editor
-- [ ] I have installed the editor correctly:
-  - Check only one:
-    - [ ] I have installed the editor from the releases page
-    - [ ] I an running the editor from source
-- [ ] If the issue is with editing save files, I attached a copy of my save file from before any edits were attempted
-  - **Note**: If you do not attach a save file, it will be significantly harder (and in some cases impossible) to diagnose your issue
-- [ ] I have read through relevant Discussions and Issues (including closed ones) and confirm that my issue wasn't resolved previously
-- [ ] I have filled out the issue template correctly, and to the best of my ability. If I have not, I understand that my issue may be closed with or without a response
+If you can reproduce the problem using a shareable test save, attach that file.

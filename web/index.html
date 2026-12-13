@@ -1,27 +1,43 @@
 <!doctype html>
-<html lang="it">
+<html lang="{{locale}}" data-automatic-language="{{auto}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11181f">
-  <meta name="description" content="Editor locale per i salvataggi Steam di Deep Rock Galactic, fino alla Season 07.">
+  <meta name="description" content="{{description}}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Deep Rock Save Lab">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:url" content="{{canonical}}">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' blob:">
-  <title>Deep Rock Save Lab</title>
-  <link rel="icon" href="./lab.png" type="image/png">
-  <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.mjs"></script>
+  <title>{{title}}</title>
+  <link rel="canonical" href="{{canonical}}">
+{{alternates}}
+  <link rel="icon" href="{{prefix}}lab.png" type="image/png">
+  <link rel="stylesheet" href="{{prefix}}styles.css">
+  <script type="module" src="{{prefix}}app.mjs"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Vai al contenuto</a>
+  <a class="skip" href="#main" data-i18n="skip">{{skip}}</a>
   <header class="topbar">
     <div class="shell topbar-inner">
-      <a class="brand" href="./" aria-label="Deep Rock Save Lab, pagina iniziale">
+      <a class="brand" href="./" data-i18n-aria="homeAria" aria-label="{{homeAria}}">
         <span class="brand-icon" aria-hidden="true"><i></i></span>
         <span>DEEP ROCK <b>SAVE LAB</b></span>
       </a>
       <div class="top-actions">
-        <span class="local"><i></i> Elaborazione locale</span>
-        <button class="button subtle" type="button" data-open>Apri file</button>
+        <span class="local"><i></i><span data-i18n="local">{{local}}</span></span>
+        <details class="language-switch">
+          <summary class="button subtle">
+            <span class="sr-only" data-i18n="language">{{language}}</span>
+            <span id="current-language">{{languageName}}</span>
+          </summary>
+          <div class="language-options">
+{{languageLinks}}
+          </div>
+        </details>
+        <button class="button subtle" type="button" data-open data-i18n="openFile">{{openFile}}</button>
       </div>
     </div>
   </header>
@@ -32,47 +48,46 @@
     <section id="welcome" aria-labelledby="welcome-title">
       <div class="hero">
         <div class="hero-copy">
-          <p class="eyebrow"><span></span> SEASON 07 / CONTINGENCY PROTOCOL</p>
-          <h1 id="welcome-title">Deep Rock<br><em>Save Lab</em></h1>
-          <p>Modifica risorse, progressione e overclock del tuo salvataggio di Deep Rock Galactic.</p>
+          <p class="eyebrow"><i class="marker"></i><span id="season-number">{{seasonKicker}}</span> / CONTINGENCY PROTOCOL</p>
+          <h1 id="welcome-title"><span>Deep Rock Galactic</span> <em data-i18n="heroAction">{{heroAction}}</em></h1>
+          <p data-i18n="heroDescription">{{heroDescription}}</p>
         </div>
       </div>
       <div class="launch-grid">
         <section class="panel intake">
           <button type="button" class="drop-zone" data-open aria-describedby="file-help">
             <span class="upload-mark" aria-hidden="true">↑</span>
-            <span><strong>Apri un salvataggio</strong><small id="file-help">Trascina un file Steam .sav o selezionalo dal dispositivo.</small></span>
-            <span class="button primary" aria-hidden="true">Scegli file</span>
+            <span><strong data-i18n="openSave">{{openSave}}</strong><small id="file-help" data-i18n="dropHelp">{{dropHelp}}</small></span>
+            <span class="button primary" aria-hidden="true" data-i18n="choose">{{choose}}</span>
           </button>
           <div class="intake-footer">
-            <span><i class="local-dot"></i> Il file resta in questo browser.</span>
-            <button type="button" class="text-button" id="demo">Prova la demo <span aria-hidden="true">↗</span></button>
+            <span><i class="local-dot"></i><span data-i18n="private">{{private}}</span></span>
           </div>
         </section>
         <aside class="panel instructions">
-          <h2>Dove trovo il file?</h2>
-          <p>In Steam, apri la cartella d’installazione di Deep Rock Galactic. Cerca il file <code>*_Player.sav</code> in:</p>
+          <h2 data-i18n="where">{{where}}</h2>
+          <p data-i18n="steamHelp">{{steamHelp}}</p>
           <code class="save-path">FSD / Saved / SaveGames</code>
         </aside>
       </div>
     </section>
 
-    <section id="workspace" aria-label="Editor del salvataggio" hidden>
+    <section id="workspace" data-i18n-aria="workspace" aria-label="{{workspace}}" hidden>
       <div class="workspace-header panel">
         <div class="file-title">
           <p class="eyebrow" id="save-status"></p>
           <h1 id="save-name" tabindex="-1"></h1>
         </div>
         <div class="file-actions">
-          <button type="button" class="button subtle" id="backup">Scarica originale</button>
-          <button type="button" class="button primary" id="review">Rivedi modifiche <span id="change-count"></span></button>
+          <button type="button" class="button subtle" id="backup" data-i18n="original">{{original}}</button>
+          <button type="button" class="button primary" id="review"><span data-i18n="review">{{review}}</span> <span id="change-count"></span></button>
         </div>
       </div>
       <div class="workspace-grid">
-        <div class="panel navigation" role="tablist" aria-label="Sezioni dell'editor" aria-orientation="vertical">
-          <button type="button" role="tab" id="tab-resources" aria-controls="editor-page" aria-selected="true" data-page="resources"><i aria-hidden="true">◇</i> Risorse</button>
-          <button type="button" role="tab" id="tab-progress" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="progress"><i aria-hidden="true">↗</i> Progressione</button>
-          <button type="button" role="tab" id="tab-forge" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="forge"><i aria-hidden="true">⊞</i> Forgia</button>
+        <div class="panel navigation" role="tablist" data-i18n-aria="sections" aria-label="{{sections}}" aria-orientation="vertical">
+          <button type="button" role="tab" id="tab-resources" aria-controls="editor-page" aria-selected="true" data-page="resources"><i aria-hidden="true">◇</i> <span data-i18n="resources">{{resources}}</span></button>
+          <button type="button" role="tab" id="tab-progress" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="progress"><i aria-hidden="true">↗</i> <span data-i18n="progress">{{progress}}</span></button>
+          <button type="button" role="tab" id="tab-forge" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="forge"><i aria-hidden="true">⊞</i> <span data-i18n="forge">{{forge}}</span></button>
         </div>
         <section id="editor-page" class="editor-page" role="tabpanel" aria-labelledby="tab-resources" tabindex="0"></section>
       </div>
@@ -80,20 +95,20 @@
   </main>
 
   <footer class="shell footer">
-    <span>Save Lab · Progetto indipendente per Deep Rock Galactic</span>
-    <div><a id="source" href="https://github.com/AnthonyMichaelTDM/DRG-Save-Editor">Codice sorgente</a><a href="./LICENSE">GPL-3.0</a></div>
+    <span data-i18n="about">{{about}}</span>
+    <div><a href="{{repoUrl}}" data-i18n="source">{{source}}</a><a id="license" href="{{prefix}}LICENSE">GPL-3.0</a></div>
   </footer>
   <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
   <dialog id="dialog" aria-labelledby="dialog-title">
     <div class="dialog-body">
-      <h2 id="dialog-title">Rivedi modifiche</h2>
-      <p class="muted" id="review-intro"></p>
+      <h2 id="dialog-title" data-i18n="review">{{review}}</h2>
+      <p class="muted" data-i18n="reviewIntro">{{reviewIntro}}</p>
       <ul id="review-list" class="review-list"></ul>
       <p id="review-error" class="notice" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button type="button" class="button subtle" id="close-dialog">Torna all’editor</button>
-        <button type="button" class="button subtle" id="reset">Annulla modifiche</button>
-        <button type="button" class="button primary" id="export">Scarica copia modificata</button>
+        <button type="button" class="button subtle" id="close-dialog" data-i18n="back">{{back}}</button>
+        <button type="button" class="button subtle" id="reset" data-i18n="reset">{{reset}}</button>
+        <button type="button" class="button primary" id="export" data-i18n="export">{{export}}</button>
       </div>
     </div>
   </dialog>
