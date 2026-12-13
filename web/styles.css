@@ -140,16 +140,13 @@ main.shell { padding-top: clamp(20px, 4.5vw, 54px); }
 .instructions h2, .card h3 { font-size: 1.4rem; font-weight: 800; line-height: 1.15; }
 .instructions p { margin-top: 8px; color: var(--muted); font-size: .91rem; }
 .save-path { display: block; margin-top: 10px; color: var(--gold); overflow-wrap: anywhere; }
-.footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; margin-top: auto; padding-block: 34px 22px; color: var(--muted); font-size: .8rem; }
-.footer-about { grid-column: 1 / -1; }
+.footer { display: grid; gap: 8px; margin-top: auto; padding-block: 34px 22px; color: var(--muted); font-size: .8rem; }
 .footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .footer-links #license { color: var(--muted); }
 .footer-links #license:hover { color: var(--link); }
 .repo-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: #ddd; font-weight: 800; text-decoration: none; text-transform: uppercase; }
 .repo-link:hover { border-color: var(--gold); background: var(--gold-deep); color: var(--link); }
 .repo-icon { flex: 0 0 17px; height: 17px; background: currentColor; mask: url("./github.svg") center / contain no-repeat; }
-.developer-credit { justify-self: end; text-align: right; }
-.developer-credit a { font-weight: 700; text-underline-offset: .2em; }
 .notice { margin-bottom: 14px; padding: 12px 15px; border: 1px solid #84534c; border-radius: 5px; background: #382928; color: var(--danger); overflow-wrap: anywhere; }
 .workspace-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; padding: 18px 22px; border-top: 2px solid var(--gold); background: linear-gradient(110deg, #2b2721, var(--panel) 70%); }
 .file-title { min-width: 0; }
@@ -226,7 +223,6 @@ dialog::backdrop { background: #000c; }
   .topbar-inner { flex-wrap: wrap; padding-block: 10px; gap: 8px; }
   .hero { background: var(--panel); }
   .drop-zone > .button { display: none; }
-  .footer { grid-template-columns: minmax(0, 1fr); }
   .cards, .forge-filters { grid-template-columns: 1fr 1fr; }
   .cards > .card { grid-column: 1 / -1; }
   .forge-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; }

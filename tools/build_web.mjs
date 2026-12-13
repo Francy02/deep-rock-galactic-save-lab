@@ -6,8 +6,7 @@ import { languages, messages, localePath, translate } from "../web/i18n.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const out = resolve(process.argv[2] ?? join(root, "dist/web"));
 const publicUrl = "https://francy02.github.io/deep-rock-save-lab/";
-const profileUrl = "https://github.com/Francy02";
-const repoUrl = `${profileUrl}/deep-rock-save-lab`;
+const repoUrl = "https://github.com/Francy02/deep-rock-save-lab";
 const repoLabel = new URL(repoUrl).pathname;
 const assets = ["app.mjs", "i18n.mjs", "save.mjs", "save-format.json", "styles.css",
   "raleway-latin.woff2", "raleway-latin-ext.woff2", "raleway-OFL.txt",
@@ -43,7 +42,7 @@ await Promise.all(locales.map(async (locale) => {
     ` data-locale="${escape(code)}"${code === locale ? ' aria-current="true"' : ""}>${escape(languages[code])}</a>`
   )).join("\n");
   const variables = {
-    ...translations, locale, prefix, canonical: urlFor(locale), repoUrl, repoLabel, profileUrl,
+    ...translations, locale, prefix, canonical: urlFor(locale), repoUrl, repoLabel,
     auto: isDefault ? "true" : "false", languageName: languages[locale],
     seasonKicker: translate(locale, "seasonPattern", { number: "07" }),
   };
