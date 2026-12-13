@@ -542,6 +542,8 @@ class EditorUI:
         count = 0
         for index in range(node.childCount()):
             child = node.child(index)
+            if child is None:
+                continue
             path = f"{context} {child.text(0).casefold()}"
             if child.childCount():
                 matches = self.filter_branch(child, path, terms, status)

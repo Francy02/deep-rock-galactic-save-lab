@@ -2,7 +2,7 @@ from copy import deepcopy
 from pathlib import Path
 import re
 from struct import error as StructError
-from sys import platform
+import sys
 
 from PySide6.QtCore import QIODevice, QSaveFile, QSignalBlocker, Qt
 
@@ -17,7 +17,7 @@ from helpers import utils
 from helpers.datatypes import Cost
 from helpers.enums import Dwarf
 
-if platform == "win32":
+if sys.platform == "win32":
     import winreg
 
 
@@ -349,7 +349,7 @@ def write_atomically(path: Path, contents: bytes) -> None:
 
 
 def get_steam_path() -> str:
-    if platform == "win32":
+    if sys.platform == "win32":
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as steam_key:
                 roots = [Path(winreg.QueryValueEx(steam_key, "SteamPath")[0])]
