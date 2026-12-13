@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#131313">
   <meta name="description" content="{{description}}">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Deep Rock Save Lab">
+  <meta property="og:site_name" content="Deep Rock Galactic Save Lab">
   <meta property="og:title" content="{{title}}">
   <meta property="og:description" content="{{description}}">
   <meta property="og:url" content="{{canonical}}">
@@ -14,7 +14,9 @@
   <title>{{title}}</title>
   <link rel="canonical" href="{{canonical}}">
 {{alternates}}
-  <link id="site-icon" rel="icon" href="{{prefix}}lab.png" type="image/png">
+  <link id="site-icon" rel="icon" href="{{prefix}}pickaxe.svg" type="image/svg+xml">
+  <link id="site-icon-png" rel="icon" href="{{prefix}}favicon.png" type="image/png" sizes="64x64">
+  <link id="touch-icon" rel="apple-touch-icon" href="{{prefix}}apple-touch-icon.png">
   <link rel="stylesheet" href="{{prefix}}styles.css">
   <script type="module" src="{{prefix}}app.mjs"></script>
 </head>
@@ -23,8 +25,8 @@
   <header class="topbar">
     <div class="shell topbar-inner">
       <a class="brand" href="./" data-i18n-aria="homeAria" aria-label="{{homeAria}}">
-        <span class="brand-icon" aria-hidden="true"><i></i></span>
-        <span>DEEP ROCK <b>SAVE LAB</b></span>
+        <img class="brand-icon" src="{{prefix}}pickaxe.svg" alt="" width="36" height="36">
+        <span>DEEP ROCK GALACTIC <b>SAVE LAB</b></span>
       </a>
       <details class="language-switch">
         <summary class="button subtle">
@@ -58,7 +60,7 @@
       <div class="launch-grid">
         <section class="panel intake">
           <button type="button" class="drop-zone" data-open aria-describedby="file-help">
-            <span class="upload-mark" aria-hidden="true"><img src="{{prefix}}img/data.webp" alt="" width="34" height="34"></span>
+            <span class="upload-mark" aria-hidden="true"><img src="{{prefix}}save-icon.svg" alt="" width="30" height="30"></span>
             <span><strong data-i18n="openSave">{{openSave}}</strong><small id="file-help" data-i18n="dropHelp">{{dropHelp}}</small></span>
             <span class="button primary" aria-hidden="true" data-i18n="choose">{{choose}}</span>
           </button>

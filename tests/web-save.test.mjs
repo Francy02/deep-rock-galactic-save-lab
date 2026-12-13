@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { inventoryDelta, readSave, splitXp, writeSave } from "../web/save.mjs";
+import { inventoryDelta, readSave, splitXp, weaponXpFor, writeSave } from "../web/save.mjs";
 
 const output = process.env.WEB_DIST ?? "dist/web";
 const format = JSON.parse(fs.readFileSync(path.join(output, "save-format.json")));
@@ -34,7 +34,8 @@ test("round-trips edits to resources, promotions, maintenance and schematics", (
   const id = Object.entries(catalog.items.Weapons).find(([, item]) => item.name === "Shell Shocker")[0];
   const values = { ...save.values, credits: 62401, perks: 0, BISMOR: 937, "Driller:promo": 4 };
   const owned = [...save.owned.slice(1), id];
-  const updated = parse(write(save, { values, owned, maxWeapons: true }));
+  const weapons = Object.fromEntries(save.weapons.map((weapon, index) => [index, 9]));
+  const updated = parse(write(save, { values, owned, weapons }));
   assert.deepEqual(updated.values, values);
   assert.deepEqual(updated.owned, owned);
   assert.deepEqual(updated.forged, save.forged);
@@ -79,4 +80,56 @@ test("the change review handles existing inventory entries and reports each adde
   assert.deepEqual(inventoryDelta(save.owned, [...save.owned]), { added: [], removed: [] });
   const current = [...save.owned.slice(1), "NEW", "NEW"];
   assert.deepEqual(inventoryDelta(save.owned, current), { added: ["NEW"], removed: [save.owned[0]] });
+});
+
+test("forges owned and catalog overclocks but never unforges the original ones", () => {
+  const save = parse(fixture());
+  const ownedOverclock = save.owned.find((id) => catalog.items.Weapons[id]);
+  const fresh = Object.keys(catalog.items.Weapons).find((id) => !save.owned.includes(id) && !save.forged.includes(id));
+  const owned = save.owned.filter((id) => id !== ownedOverclock);
+  const forged = [...save.forged, ownedOverclock, fresh];
+  const updated = parse(write(save, { values: save.values, owned, forged }));
+  assert.deepEqual(updated.owned, owned);
+  assert.deepEqual(updated.forged, forged);
+  assert.deepEqual(updated.values, save.values);
+  const emptied = parse(write(save, { values: save.values, owned: [], forged: [...save.forged, ...new Set(save.owned)] }));
+  assert.deepEqual(emptied.owned, []);
+  assert.throws(() => write(save, { values: save.values, owned: save.owned, forged: save.forged.slice(1) }),
+    { code: "errorForge" });
+  assert.throws(() => write(save, { values: save.values, owned: save.owned, forged: [...save.forged, fresh, fresh] }),
+    { code: "errorDuplicate" });
+  assert.throws(() => write(parse(fixture("sample_issue97.sav")), { values: {}, owned: [], forged: [fresh] }),
+    { code: "forgeRequired" });
+});
+
+test("levels a single weapon to the chosen maintenance level", () => {
+  const save = parse(fixture());
+  const index = save.weapons.findIndex((weapon) => weapon.level === 6);
+  const weapon = save.weapons[index];
+  const updated = parse(write(save, { values: save.values, owned: save.owned, weapons: { [index]: 8 } }));
+  const expected = Math.max(weapon.xp, format.weaponXpPerLevel[7] + format.weaponXpPerLevel[8]);
+  assert.equal(weaponXpFor(weapon, 8, format), expected);
+  assert.equal(updated.weapons[index].xp, expected);
+  assert.ok(updated.weapons[index].levelup);
+  updated.weapons.forEach((other, position) => {
+    if (position !== index) assert.deepEqual({ ...other }, { ...save.weapons[position] });
+  });
+  assert.throws(() => write(save, { values: save.values, owned: save.owned, weapons: { [index]: 10 } }),
+    { code: "errorWeapon" });
+});
+
+test("reads the Jetty Boots leaderboard and edits only the scores", () => {
+  const save = parse(fixture());
+  assert.equal(save.jetty.length, 15);
+  assert.equal(save.jetty[0], "Gravn");
+  assert.equal(save.values["jetty:0"], 43);
+  const values = { ...save.values, "jetty:0": 999 };
+  const output = write(save, { values, owned: save.owned });
+  assert.equal(output.length, save.data.length);
+  assert.equal(parse(output).values["jetty:0"], 999);
+  const unicode = parse(fixture("sample_issue97.sav"));
+  assert.equal(unicode.jetty.length, 15);
+  assert.equal(unicode.values["jetty:0"], 50);
+  assert.match(unicode.jetty[0], /^\p{Script=Cyrillic}+$/u);
+  assert.deepEqual(parse(fixture("sample_missing_all_but_one_season.sav")).jetty, []);
 });

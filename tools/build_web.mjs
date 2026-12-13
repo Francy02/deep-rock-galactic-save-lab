@@ -12,7 +12,7 @@ const assets = ["app.mjs", "i18n.mjs", "images.mjs", "save.mjs", "save-format.js
   "raleway-latin.woff2", "raleway-latin-ext.woff2", "raleway-OFL.txt",
   "abel-latin.woff2", "abel-OFL.txt",
   "barlow-condensed-latin.woff2", "barlow-condensed-latin-ext.woff2", "barlow-condensed-OFL.txt",
-  "github.svg", "lab.png"];
+  "github.svg", "pickaxe.svg", "save-icon.svg", "favicon.png", "apple-touch-icon.png"];
 const template = await readFile(join(root, "web/index.html"), "utf8");
 
 function escape(value) {

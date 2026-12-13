@@ -1,4 +1,4 @@
-name: Publish Save Lab
+name: Publish Deep Rock Galactic Save Lab
 
 on:
   workflow_dispatch:

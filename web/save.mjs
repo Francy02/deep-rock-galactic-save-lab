@@ -99,7 +99,15 @@ const structType = nameTag("StructProperty");
 const arrayType = nameTag("ArrayProperty");
 const ownedName = nameTag("OwnedSchematics");
 const ownedTag = bytes(ownedName, arrayType);
-const forgedTag = bytes(nameTag("ForgedSchematics"), arrayType);
+const forgedName = nameTag("ForgedSchematics");
+const forgedTag = bytes(forgedName, arrayType);
+
+function guidArrayEntry(name, tag, ids) {
+  const data = bytes(...ids.map(hex));
+  const payload = bytes(uint(ids.length), name, structType, uint(data.length, 8),
+    nameTag("Guid"), new Uint8Array(17), data);
+  return bytes(tag, uint(payload.length, 8), structType, [0], payload);
+}
 
 function guidArray(data, view, position, tag, end) {
   const sizeOffset = position + tag.length;
@@ -132,20 +140,34 @@ function forgeFields(data, view) {
   const existing = ownedPosition < 0 ? null : guidArray(data, view, ownedPosition, ownedTag, end);
   return {
     forged: forged?.ids ?? [], owned: existing?.ids ?? [],
+    forgedStart: forged ? forgedPosition : null, forgedEnd: forged?.end ?? null,
     start: existing ? ownedPosition : forged?.end ?? null,
     end: existing?.end ?? forged?.end ?? null,
     sizeOffset, size, editable: Boolean(forged),
   };
 }
 
-function validateInventory(save, owned) {
-  const allowed = new Map();
-  for (const id of save.owned) allowed.set(id, (allowed.get(id) ?? 0) + 1);
-  const forged = new Set(save.forged);
+function countIds(ids) {
+  const counts = new Map();
+  for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return counts;
+}
+
+// Forging is one-way: every schematic the input had forged stays forged, and each new one appears once.
+function validateInventory(save, owned, forged) {
+  const originalForged = countIds(save.forged);
+  const forgedCounts = countIds(forged);
+  for (const [id, count] of originalForged) {
+    if ((forgedCounts.get(id) ?? 0) < count) throw new SaveError("errorForge");
+  }
+  for (const [id, count] of forgedCounts) {
+    if (count > Math.max(originalForged.get(id) ?? 0, 1)) throw new SaveError("errorDuplicate");
+  }
+  const allowed = countIds(save.owned);
   const counts = new Map();
   for (const id of owned) {
     const count = (counts.get(id) ?? 0) + 1;
-    const limit = Math.max(allowed.get(id) ?? 0, forged.has(id) ? 0 : 1);
+    const limit = Math.max(allowed.get(id) ?? 0, forgedCounts.has(id) ? 0 : 1);
     if (count > limit) throw new SaveError("errorDuplicate");
     counts.set(id, count);
   }
@@ -158,8 +180,48 @@ function findWeapons(data, view) {
   const result = [];
   for (let offset = header + 44; offset + 217 <= data.length &&
     find(data, tag, offset, offset + tag.length) === offset; offset += 217) {
-    result.push({ offset, xp: view.getInt32(offset + 0x72, true),
+    result.push({ offset, id: guid(data, offset + 0x42), xp: view.getInt32(offset + 0x72, true),
       level: view.getInt32(offset + 0x99, true), levelup: Boolean(view.getUint8(offset + 0xce)) });
+  }
+  return result;
+}
+
+export function weaponXpFor(weapon, target, format) {
+  const needed = Object.entries(format.weaponXpPerLevel).reduce((total, [level, amount]) => (
+    Number(level) > weapon.level && Number(level) <= target ? total + amount : total
+  ), 0);
+  return needed ? Math.max(weapon.xp, needed) : weapon.xp;
+}
+
+export function maxWeaponLevel(format) {
+  return Math.max(...Object.keys(format.weaponXpPerLevel).map(Number));
+}
+
+// Jetty Boots keeps a fixed leaderboard of names and scores. Only the fixed-size scores are editable.
+function findJettyScores(data, view) {
+  const struct = bytes(nameTag("JettyBootsSave"), structType);
+  const start = find(data, struct);
+  if (start < 0) return [];
+  const sizeOffset = start + struct.length;
+  const payload = sizeOffset + 8 + nameTag("JettyBootsSave").length + 17;
+  const end = payload + Number(view.getBigUint64(sizeOffset, true));
+  if (end > data.length) return [];
+  const nameField = bytes(nameTag("PlayerName"), nameTag("StrProperty"));
+  const scoreField = intTag("Score");
+  const decoder16 = new TextDecoder("utf-16le");
+  const decoder8 = new TextDecoder();
+  const result = [];
+  for (let offset = find(data, nameField, payload, end); offset >= 0;
+    offset = find(data, nameField, offset + nameField.length, end)) {
+    const text = offset + nameField.length + 9;
+    if (text + 4 > end) break;
+    const length = view.getInt32(text, true);
+    const byteLength = length < 0 ? -length * 2 : length;
+    const after = text + 4 + byteLength;
+    if (!length || after > end || find(data, scoreField, after, after + scoreField.length) !== after) break;
+    const raw = data.subarray(text + 4, after - (length < 0 ? 2 : 1));
+    const name = length < 0 ? decoder16.decode(raw) : decoder8.decode(raw);
+    result.push({ name, offset: after + scoreField.length });
   }
   return result;
 }
@@ -199,9 +261,11 @@ export function readSave(data, format, catalog) {
     add(`season:${number}:scrip`, requiredInt(data, "Tokens", start + 16, start + 256));
     seasons.push(Number(number));
   }
+  const jetty = findJettyScores(data, view);
+  jetty.forEach((entry, index) => add(`jetty:${index}`, entry.offset));
   const forge = forgeFields(data, view);
   return { data, fields, values, seasons, forge, weapons: findWeapons(data, view),
-    owned: forge?.owned ?? [], forged: forge?.forged ?? [] };
+    jetty: jetty.map(({ name }) => name), owned: forge?.owned ?? [], forged: forge?.forged ?? [] };
 }
 
 export function writeSave(save, edits, format, catalog) {
@@ -226,30 +290,38 @@ export function writeSave(save, edits, format, catalog) {
       }
     }
   }
-  if (edits.maxWeapons) {
-    for (const weapon of save.weapons) {
-      const xp = Object.entries(format.weaponXpPerLevel).reduce((total, [level, amount]) => (
-        Number(level) > weapon.level ? total + amount : total
-      ), 0);
-      if (xp) {
-        view.setInt32(weapon.offset + 0x72, xp, true);
-        view.setUint8(weapon.offset + 0xce, 1);
-      }
-    }
+  const weaponXp = new Map();
+  const maxLevel = maxWeaponLevel(format);
+  for (const [index, target] of Object.entries(edits.weapons ?? {})) {
+    const weapon = save.weapons[index];
+    if (!weapon || !Number.isInteger(target) || target > maxLevel) throw new SaveError("errorWeapon");
+    if (target <= weapon.level) continue;
+    const xp = weaponXpFor(weapon, target, format);
+    if (xp > MAX_INT) throw new SaveError("errorWeapon");
+    view.setInt32(weapon.offset + 0x72, xp, true);
+    view.setUint8(weapon.offset + 0xce, 1);
+    weaponXp.set(Number(index), xp);
   }
-  if (edits.owned.join(",") !== save.owned.join(",")) {
+  const forged = edits.forged ?? save.forged;
+  const ownedChanged = edits.owned.join(",") !== save.owned.join(",");
+  const forgedChanged = forged.join(",") !== save.forged.join(",");
+  if (ownedChanged || forgedChanged) {
     const forge = save.forge;
     if (!forge?.editable) throw new SaveError("forgeRequired");
-    validateInventory(save, edits.owned);
-    let entry = new Uint8Array();
-    if (edits.owned.length) {
-      const ids = bytes(...edits.owned.map(hex));
-      const payload = bytes(uint(edits.owned.length), ownedName, structType, uint(ids.length, 8),
-        nameTag("Guid"), new Uint8Array(17), ids);
-      entry = bytes(ownedTag, uint(payload.length, 8), structType, [0], payload);
+    validateInventory(save, edits.owned, forged);
+    const parts = [];
+    if (ownedChanged) {
+      parts.push({ start: forge.start, end: forge.end,
+        entry: edits.owned.length ? guidArrayEntry(ownedName, ownedTag, edits.owned) : new Uint8Array() });
     }
-    view.setBigUint64(forge.sizeOffset, BigInt(forge.size + entry.length - (forge.end - forge.start)), true);
-    output = bytes(output.subarray(0, forge.start), entry, output.subarray(forge.end));
+    if (forgedChanged) {
+      parts.push({ start: forge.forgedStart, end: forge.forgedEnd, entry: guidArrayEntry(forgedName, forgedTag, forged) });
+    }
+    const growth = parts.reduce((total, part) => total + part.entry.length - (part.end - part.start), 0);
+    view.setBigUint64(forge.sizeOffset, BigInt(forge.size + growth), true);
+    for (const part of parts.sort((a, b) => b.start - a.start)) {
+      output = bytes(output.subarray(0, part.start), part.entry, output.subarray(part.end));
+    }
   }
   if (insertPerks !== null) {
     const position = find(output, bytes(nameTag("UnLockedMissions"), arrayType));
@@ -258,7 +330,8 @@ export function writeSave(save, edits, format, catalog) {
   }
   const checked = readSave(output, format, catalog);
   if (Object.entries(edits.values).some(([key, value]) => checked.values[key] !== value) ||
-      checked.owned.join(",") !== edits.owned.join(",")) {
+      checked.owned.join(",") !== edits.owned.join(",") || checked.forged.join(",") !== forged.join(",") ||
+      [...weaponXp].some(([index, xp]) => checked.weapons[index]?.xp !== xp || !checked.weapons[index].levelup)) {
     throw new SaveError("errorVerify");
   }
   return output;

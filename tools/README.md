@@ -54,6 +54,11 @@ from the game assets. It follows each weapon's `OwningItem` through its item
 identifier and blueprint to `ItemData.Name`. Names are resolved against the
 English `Game.locres`.
 
+The `weapons` section maps each gun's `SaveGameID`, the GUID stored in the
+save's weapon maintenance entries, to its catalog weapon name and dwarf. The
+importer reads it from the `ID_` item identifiers under `WeaponsNTools` and
+keeps only weapons that appear in the overclock catalog.
+
 `--previous` supplies the set of existing schematic GUIDs, which must not be
 lost, and any explicit weapon localization keys to retain for equivalent
 names. It does not supply weapon-bank associations or forging costs. A new

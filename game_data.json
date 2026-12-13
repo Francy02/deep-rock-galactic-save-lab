@@ -2,7 +2,7 @@
   "source": {
     "format": "DRG UE4.27 cooked assets / Game.locres",
     "localization_sha256": {
-      "en": "606ed75b209a087c98557d4a3f560b5eef43b1dcdb931ea8ea5c45700ccfafd8"
+      "en": "ffb437ecabb0e0992cda956e10ad16b17e467780e8ca8d7e417a53668667875b"
     }
   },
   "seasons": {
@@ -8195,5 +8195,103 @@
       "",
       "3C117BFD4C41C3D2DC6565B241F1B301"
     ]
+  },
+  "weapons": {
+    "00356685FFB79E4598D8F64C15CD4A9B": {
+      "name": "ArmsKore Coil Gun",
+      "dwarf": "Gunner"
+    },
+    "0598B596016E324886832D1A6D62F981": {
+      "name": "Nishanka Boltshark X-80",
+      "dwarf": "Scout"
+    },
+    "192AC9D763B05942A4A92436658CDAC2": {
+      "name": "LOK-1 Smart Rifle",
+      "dwarf": "Engineer"
+    },
+    "1AF31165BCB11C48A5A3D1A6BA5A3540": {
+      "name": "Deepcore GK2",
+      "dwarf": "Scout"
+    },
+    "28D22472C409224EAFFACAC8B1377287": {
+      "name": "Breach Cutter",
+      "dwarf": "Engineer"
+    },
+    "299FDB2466194E419C213EED4B50FA02": {
+      "name": "Colette Wave Cooker",
+      "dwarf": "Driller"
+    },
+    "3DF53AB5B7F66048B686F785F634E5A4": {
+      "name": "DRAK-25 Plasma Carbine",
+      "dwarf": "Scout"
+    },
+    "4E96F432D0182343A62E81D821A1480F": {
+      "name": "Experimental Plasma Charger",
+      "dwarf": "Driller"
+    },
+    "501A4F4CCC24CB42B0287F2AF9AE120D": {
+      "name": "DeepCore 40mm PGL",
+      "dwarf": "Engineer"
+    },
+    "763A96F020192646A61D41F498BE4285": {
+      "name": "\"Thunderhead\" Heavy Autocannon",
+      "dwarf": "Gunner"
+    },
+    "79E91BF15AC1694BA7987C696959C0D1": {
+      "name": "M1000 Classic",
+      "dwarf": "Scout"
+    },
+    "82082AAB25319F43B43A8458F5228E8C": {
+      "name": "Cryo Cannon",
+      "dwarf": "Driller"
+    },
+    "895756CB9017B0419D74C47AC45A16A5": {
+      "name": "Jury-rigged Boomstick",
+      "dwarf": "Scout"
+    },
+    "91FB7410E53FB64EBAC7558E2C415E58": {
+      "name": "CRSPR Flamethrower",
+      "dwarf": "Driller"
+    },
+    "9736EE110D4C8749A224AF6F2DBA0160": {
+      "name": "Zhukov NUK17",
+      "dwarf": "Scout"
+    },
+    "9D772549A4B54045A1377F38795655C1": {
+      "name": "Subata 120",
+      "dwarf": "Driller"
+    },
+    "A3ED6A8ACE08CD4DB471A10C697B6B64": {
+      "name": "\"Hurricane\" Guided Rocket System",
+      "dwarf": "Gunner"
+    },
+    "B66739F359A40443B70D9BACF8AA2D39": {
+      "name": "\"Warthog\" Auto 210",
+      "dwarf": "Engineer"
+    },
+    "B95EDEC1BDDB1C478E5DC57322105134": {
+      "name": "BRT7 Burst Fire Gun",
+      "dwarf": "Gunner"
+    },
+    "D8A5F7F6BD131D45ACBD2CFE7E5416CC": {
+      "name": "\"Bulldog\" Heavy Revolver",
+      "dwarf": "Gunner"
+    },
+    "DDB5DA9086CD4442AF6006DE2A4390A9": {
+      "name": "\"Stubby\" Voltaic SMG",
+      "dwarf": "Engineer"
+    },
+    "DF573B09420B2E408BCE3AB9D36542F8": {
+      "name": "\"Lead Storm\" Powered Minigun",
+      "dwarf": "Gunner"
+    },
+    "F1985B1C74C1A548B789B8AC8517FE4E": {
+      "name": "Corrosive Sludge Pump",
+      "dwarf": "Driller"
+    },
+    "F9CC8DCBB9EBC44F9B0CB80D58F30031": {
+      "name": "Shard Diffractor",
+      "dwarf": "Engineer"
+    }
   }
 }

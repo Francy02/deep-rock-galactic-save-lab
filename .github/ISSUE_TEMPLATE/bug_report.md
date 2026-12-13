@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a problem with the Save Lab web editor
+about: Report a problem with the Deep Rock Galactic Save Lab web editor
 title: ""
 labels: bug
 ---

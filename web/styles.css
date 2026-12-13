@@ -93,12 +93,7 @@ h1, h2, h3, p { margin: 0; }
 .brand { display: inline-flex; gap: 12px; align-items: center; color: var(--text); text-decoration: none; font: 600 27px/1 var(--display); letter-spacing: .06em; }
 .brand:hover { color: var(--text); }
 .brand b { color: var(--gold); }
-.brand-icon {
-  position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; background: var(--gold);
-  clip-path: polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%);
-}
-.brand-icon i { width: 14px; height: 14px; transform: rotate(45deg); border: 2px solid #21180e; }
-.brand-icon i::after { content: ""; position: absolute; inset: 3px; background: #21180e; }
+.brand-icon { flex: none; width: 36px; height: 36px; }
 .button {
   min-height: 40px; padding: 8px 15px; color: var(--text); border-radius: 4px; border: 1px solid transparent;
   font: 400 .98rem/1.2 var(--label); letter-spacing: .14em; text-transform: uppercase;
@@ -244,7 +239,7 @@ progress::-moz-progress-bar { background: var(--gold); }
 .forge-filters { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .forge-filters label { color: var(--muted); font-size: .86rem; }
 .forge-filters input, .forge-filters select { display: block; margin-top: 4px; }
-.forge-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(96px, auto) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.forge-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(96px, auto) minmax(0, auto); align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .forge-row strong { display: block; overflow-wrap: anywhere; }
 .forge-row small { display: block; color: var(--muted); margin-top: 2px; }
 .status { color: var(--muted); font-size: .82rem; }
@@ -254,6 +249,16 @@ progress::-moz-progress-bar { background: var(--gold); }
 .pager { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .pager .muted { margin-right: auto; }
 .forge-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.forge-hint { flex-basis: 100%; font-size: .85rem; }
+.row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.card-intro { margin-bottom: 12px; font-size: .9rem; }
+.jetty .rank { min-width: 2.2em; color: var(--gold); font: 600 1.1rem/1 var(--display); }
+.jetty .field { padding: 2px 0; }
+.weapon-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+.weapon-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(120px, auto); align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.weapon-row strong { display: block; overflow-wrap: anywhere; }
+.weapon-row small { display: block; margin-top: 2px; color: var(--muted); }
+.weapon-row select { width: auto; }
 dialog { padding: 0; width: min(620px, calc(100vw - 24px)); max-height: 90vh; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 7px; }
 dialog::backdrop { background: #000c; }
 .dialog-body { padding: 22px; }
@@ -269,6 +274,7 @@ dialog::backdrop { background: #000c; }
   .hero-crew img { width: 100%; }
   .hero-crew img:nth-child(even) { transform: none; }
   .workspace-grid { grid-template-columns: 1fr; }
+  .weapon-list { grid-template-columns: 1fr; }
   .navigation { display: flex; flex-wrap: wrap; }
   .navigation button { flex: 1 1 auto; justify-content: center; }
 }
@@ -279,9 +285,13 @@ dialog::backdrop { background: #000c; }
   .drop-zone > .button { display: none; }
   .cards, .forge-filters { grid-template-columns: 1fr 1fr; }
   .cards > .card { grid-column: 1 / -1; }
-  .forge-row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px 10px; }
-  .forge-row .avatar { grid-column: 1; grid-row: 1 / span 2; }
-  .forge-row > span:not(.status, .avatar) { grid-column: 2; grid-row: 1; }
+  .forge-row { grid-template-columns: 40px minmax(0, 1fr); gap: 4px 10px; }
+  .forge-row .avatar { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
+  .forge-row > span:not(.status, .avatar, .row-actions) { grid-column: 2; grid-row: 1; }
   .forge-row .status { grid-column: 2; grid-row: 2; }
-  .forge-row button { grid-column: 3; grid-row: 1 / span 2; }
+  .forge-row .row-actions { grid-column: 2; grid-row: 3; justify-content: flex-start; }
+  .forge-row .row-actions:empty { display: none; }
+  .weapon-list { grid-template-columns: 1fr; }
+  .weapon-row { grid-template-columns: 40px minmax(0, 1fr); }
+  .weapon-row select { grid-column: 2; }
 }

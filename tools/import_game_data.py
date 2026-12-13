@@ -243,13 +243,17 @@ def resolve_weapon_key(key, english, previous_weapon_keys):
 
 def read_weapon_key(owner, properties, library, english, previous_weapon_keys):
     identifier, identifier_props = library.follow(owner, properties, "OwningItem")
+    key = read_item_key(identifier, identifier_props, library, english)
+    return resolve_weapon_key(key, english, previous_weapon_keys)
+
+
+def read_item_key(identifier, identifier_props, library, english):
     blueprint = identifier.value(identifier_props, "Item")
     package, class_name = blueprint.rsplit(".", 1)
     weapon, default = library.resolve(identifier, package + ".Default__" + class_name)
     upgrade, upgrade_props = library.follow(weapon, weapon.properties(default), "UpgradableItem")
     data, data_props = library.follow(upgrade, upgrade_props, "ItemData")
-    key = localized_name(data, data_props["Name"], english)
-    return resolve_weapon_key(key, english, previous_weapon_keys)
+    return localized_name(data, data_props["Name"], english)
 
 
 def read_crafting_cost(owner, properties):
@@ -300,6 +304,32 @@ def read_schematics(paths, library, english, inputs, previous_weapon_keys):
     return dict(catalog), item_keys, weapon_keys
 
 
+def read_weapons(paths, library, english, weapon_keys):
+    """Map each gun's maintenance SaveGameID to the weapon names used by the schematic catalog."""
+    names = {name.casefold(): name for name in weapon_keys}
+    weapons = {}
+    for package, path in sorted(paths.items()):
+        if not path.name.startswith("ID_") or not package.startswith("/Game/WeaponsNTools/"):
+            continue
+        owner = library.load(package)
+        for export in owner.exports:
+            if export["class"] != "/Script/FSD.ItemID":
+                continue
+            properties = owner.properties(export)
+            if "SaveGameID" not in properties or "ItemOwner" not in properties:
+                continue
+            try:
+                key = read_item_key(owner, properties, library, english)
+            except (KeyError, ValueError):
+                continue  # Armor, tools and other items have no extracted weapon data.
+            name = names.get(english[key][1].casefold())
+            if name is None:
+                continue
+            dwarf = owner.value(properties, "ItemOwner").rsplit(".", 1)[-1].removesuffix("ID")
+            weapons[owner.value(properties, "SaveGameID")] = {"name": name, "dwarf": dwarf}
+    return dict(sorted(weapons.items()))
+
+
 def read_seasons(paths, library, english):
     seasons = {}
     for package, path in sorted(paths.items()):
@@ -332,6 +362,7 @@ def build_catalog(inputs, previous, previous_weapon_keys=None):
                    "localization_sha256": {"en": hashlib.sha256(loc_paths["en"].read_bytes()).hexdigest()}},
         "seasons": read_seasons(paths, library, english), "items": catalog,
         "item_keys": item_keys, "weapon_keys": weapon_keys,
+        "weapons": read_weapons(paths, library, english, weapon_keys),
     }
 
 
