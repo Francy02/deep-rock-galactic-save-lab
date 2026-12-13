@@ -64,3 +64,15 @@ def test_saving_with_overclocks_change(save_data: bytes):
     stats2.parse_data(output)
 
     assert stats2.get_unforged_overclocks() == stats.get_unforged_overclocks()
+
+
+def test_perk_points_can_be_set_to_zero(save_data: bytes):
+    stats = Stats()
+    stats.parse_data(save_data)
+    stats.perk_points = 0
+    output = make_save_file(save_data, stats)
+
+    assert len(output) == len(save_data)
+    restored = Stats()
+    restored.parse_data(output)
+    assert restored.perk_points == 0

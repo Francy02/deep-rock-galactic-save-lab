@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 if __name__ == "__main__":
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
     app = QApplication()
+    app.setStyle("Fusion")
 
     state_manager = Stats()
 

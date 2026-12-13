@@ -1,16 +1,40 @@
 # Deep Rock Galactic Save Editor
 
-There are likely to be bugs, see the Known Issues and Troubleshooting section
+**Save Lab** is the browser edition of this project. It edits Steam saves through
+Season 07, including the Performance Pass and 22 new overclocks. Files are read
+in the browser, with an original download and a review before exporting a copy.
 
-This repo is aimed at providing continued support and updates for [robertnunn/DRG-Save-Editor](https://github.com/robertnunn/DRG-Save-Editor) as the original creator has "Largely moved on from this project"
+## Web edition
 
-That said, I'm in college right now and likely won't have time to implement many of the To-Do items at the end of this file, not without help anyway
+Open [Deep Rock Save Lab](https://francy02.github.io/deep-rock-save-lab/).
+
+To preview the site from a checkout with Python 3.12 and Node.js 22:
+
+```sh
+python -m pip install "pydantic>=2.7,<3"
+python tools/build_web.py
+node --test tests/web-save.test.mjs
+python -m http.server 8000 --bind 127.0.0.1 --directory dist/web
+```
+
+Open `http://127.0.0.1:8000`. The build copies only the app, game catalog and
+license to `dist/web`. It shares format constants with the desktop editor.
+The [Pages workflow](.github/workflows/pages.yml) builds, tests and publishes it
+when the repository's Pages source is set to **GitHub Actions**.
+
+[MrMarble's DRG Editor](https://github.com/MrMarble/drg-editor) is the reference
+for the browser-local workflow. Save Lab has an original underground mining
+illustration and a dark industrial interface inspired by Deep Rock Galactic.
+[Barlow Condensed](web/barlow-OFL.txt) is distributed under the SIL Open Font License.
+
+The desktop edition builds on [AnthonyMichaelTDM's DRG Save Editor](https://github.com/AnthonyMichaelTDM/DRG-Save-Editor),
+originally created by [robertnunn](https://github.com/robertnunn/DRG-Save-Editor).
 
 ## Installation
 
 ### Releases (recommended)
 
-- download the latest release from the [releases page](https://github.com/AnthonyMichaelTDM/DRG-Save-Editor/releases)
+- download the latest release from the [releases page](https://github.com/Francy02/deep-rock-save-lab/releases)
   - for windows download the `DRG-Save-Editor-windows.zip` file
   - for linux download the `DRG-Save-Editor-linux.tar.gz` file
 - extract the contents of the archive to a folder of your choice and run the executable:
@@ -26,7 +50,7 @@ That said, I'm in college right now and likely won't have time to implement many
 
 #### Steps
 
-1. clone the repo: `git clone https://github.com/AnthonyMichaelTDM/DRG-Save-Editor.git` (or download the source code from github)
+1. clone the repo: `git clone https://github.com/Francy02/deep-rock-save-lab.git` (or download the source code from GitHub)
 2. open your terminal in the base directory of the project
    - (optional) run `python --version` to ensure the version is correct
    - (optional) run `python -m venv venv` to create a virtual environment
@@ -56,9 +80,12 @@ drg-save-editor
 
 **Note:** Requires [Nix flakes](https://wiki.nixos.org/wiki/Flakes) to be enabled.
 
-## Known Issues
+## Compatibility
 
-- The editor works by looking for specific values in the raw data of the save, it doesn't decode the data into a nice, neat python object. As a result if certain things aren't present in the save (e.g., >0 forged overclocks, certain resources) the editor will malfunction and give nonsensical results. The solution is to acquire at least one of the resources in game _then_ use the editor.
+The editor supports Steam saves through **Season 07 — Contingency Protocol**.
+It reads Performance Pass progress for seasons already present in the save and
+uses the game schematic catalog for overclock names, GUIDs and forging costs.
+Resources without an entry in the save appear as **Unavailable**.
 
 ## Troubleshooting
 
@@ -66,22 +93,24 @@ If the editor opens but doesn't edit your save properly (i.e., values not being 
 
 ## Usage
 
-Note: **ALWAYS BACKUP YOUR SAVE FILE**
+1. Select **Open save** and choose a `.sav` file.
+2. Edit values in **Resources** or **Progression**. In **Overclocks** you can search by name, class or weapon, filter by status, then use **Add selected to inventory**.
+3. Use **Save a copy** to export an edited file and continue working on that copy.
+   To update the open file, choose **Actions → Save changes to original**. The editor keeps a numbered backup alongside the save if an earlier `.old` backup already exists.
 
-The editor will make a backup of the save file you open in the same folder as the save file with the extension of `.old`. The editor makes this backup at the moment you open the save file.
-
-The editor should be pretty self-explanatory, see the screenshot below.
-
-Some notes:
-
-- There is a context menu in the overclock tree listing to add overclocks to the inventory
-- You can CTRL+Click on overclocks to select more than one
-- Changing XP values will update the other relevant fields when the focus changes (i.e., click on a different part of the program or another program entirely)
-- If you have promotions beyond Legendary 3 those promotions will be preserved as long as the drop-down is set to "Legendary 3+". If you don't have enough promotions for a specific dwarf and set them to "Legendary 3+" it will keep whatever the original value was.
-
-![main_screen](sshot.png)
+Use **Ctrl+click** to select several schematics. XP fields update together after
+you leave the field. The **Legendary 3+** choice preserves the saved promotion
+count. **Actions → Revert changes** reloads the last opened or saved values.
 
 ## Changelog
+
+- Unreleased
+  - Support the Season 07 Performance Pass and add 22 weapon overclocks from Contingency Protocol.
+  - Replace the fixed layout with a dark desktop interface, catalog search, status filters and a separate save-copy action.
+  - Add save validation, atomic writes and versioned backups for in-place saves.
+  - Season and catalog work builds on Xeltra233's [Season 07 compatibility patch](https://github.com/AnthonyMichaelTDM/DRG-Save-Editor/pull/124).
+  - Validate the official schematic catalog with Pydantic models, including forging costs.
+  - Keep catalog data independent of editor translations and support read-only regeneration checks.
 
 - v1.10.0
   - assorted bug fixes and maintenance (#112, #113)
@@ -176,3 +205,8 @@ Some notes:
 - Weapon modification support
 - Milestone support
 - Bells & Whistles
+
+## Updating game data
+
+To extract game assets, generate an updated catalog or check reproducibility,
+follow the [catalog tools workflow](tools/README.md).
