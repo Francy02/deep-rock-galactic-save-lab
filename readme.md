@@ -30,4 +30,6 @@ Game data lives in [game_data.json](game_data.json). See [catalog maintenance](t
 
 Save Lab is maintained by [Francy02](https://github.com/Francy02). The save format and catalog work build on [AnthonyMichaelTDM's DRG Save Editor](https://github.com/AnthonyMichaelTDM/DRG-Save-Editor), [robertnunn's original project](https://github.com/robertnunn/DRG-Save-Editor), and [Xeltra233's Season 07 work](https://github.com/AnthonyMichaelTDM/DRG-Save-Editor/pull/124). [MrMarble's DRG Editor](https://github.com/MrMarble/drg-editor) inspired the browser workflow.
 
-Save Lab is an independent project. The source is available under [GPL-3.0](LICENSE). [Barlow Condensed](web/barlow-OFL.txt) is available under the SIL Open Font License.
+Save Lab is an independent project. The source is available under [GPL-3.0](LICENSE).
+
+The [official Deep Rock Galactic site](https://www.deeprockgalactic.com/) inspired the palette and type. [Raleway](web/raleway-OFL.txt) and [Abel](web/abel-OFL.txt) are available under the SIL Open Font License. The [GitHub icon](https://fontawesome.com/icons/github?f=brands&s=solid), also used by MrMarble's editor, is from Font Awesome Free by Fonticons, Inc. under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

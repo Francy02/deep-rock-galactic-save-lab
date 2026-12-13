@@ -5,8 +5,6 @@ export default {
   heroDescription: "Edit credits, minerals, class progression and overclocks in your Deep Rock Galactic Steam save.",
   skip: "Skip to content",
   homeAria: "Deep Rock Save Lab home",
-  local: "Runs in your browser",
-  openFile: "Open file",
   language: "Language",
   openSave: "Open a save",
   dropHelp: "Drop a Steam .sav file here or choose one from your device.",

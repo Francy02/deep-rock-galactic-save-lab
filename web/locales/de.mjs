@@ -5,8 +5,6 @@ export default {
   heroDescription: "Bearbeite Credits, Mineralien, Klassenfortschritt und Overclocks in deinem Steam-Spielstand von Deep Rock Galactic.",
   skip: "Zum Inhalt",
   homeAria: "Startseite von Deep Rock Save Lab",
-  local: "Läuft im Browser",
-  openFile: "Datei öffnen",
   language: "Sprache",
   openSave: "Spielstand öffnen",
   dropHelp: "Ziehe eine Steam-Datei mit der Endung .sav hierher oder wähle sie auf deinem Gerät aus.",

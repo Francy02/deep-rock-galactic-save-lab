@@ -446,6 +446,7 @@ applyLanguage(chooseLocale({
 }));
 const languageMenu = $(".language-switch");
 for (const link of languageMenu.querySelectorAll("[data-locale]")) link.href = link.href;
+$("#site-icon").href = new URL("lab.png", import.meta.url);
 $("#license").href = new URL("LICENSE", import.meta.url);
 languageMenu.addEventListener("click", (event) => {
   const link = event.target.closest("[data-locale]");

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#11181f">
+  <meta name="theme-color" content="#171717">
   <meta name="description" content="{{description}}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Deep Rock Save Lab">
@@ -14,7 +14,7 @@
   <title>{{title}}</title>
   <link rel="canonical" href="{{canonical}}">
 {{alternates}}
-  <link rel="icon" href="{{prefix}}lab.png" type="image/png">
+  <link id="site-icon" rel="icon" href="{{prefix}}lab.png" type="image/png">
   <link rel="stylesheet" href="{{prefix}}styles.css">
   <script type="module" src="{{prefix}}app.mjs"></script>
 </head>
@@ -26,19 +26,15 @@
         <span class="brand-icon" aria-hidden="true"><i></i></span>
         <span>DEEP ROCK <b>SAVE LAB</b></span>
       </a>
-      <div class="top-actions">
-        <span class="local"><i></i><span data-i18n="local">{{local}}</span></span>
-        <details class="language-switch">
-          <summary class="button subtle">
-            <span class="sr-only" data-i18n="language">{{language}}</span>
-            <span id="current-language">{{languageName}}</span>
-          </summary>
-          <div class="language-options">
+      <details class="language-switch">
+        <summary class="button subtle">
+          <span class="sr-only" data-i18n="language">{{language}}</span>
+          <span id="current-language">{{languageName}}</span>
+        </summary>
+        <div class="language-options">
 {{languageLinks}}
-          </div>
-        </details>
-        <button class="button subtle" type="button" data-open data-i18n="openFile">{{openFile}}</button>
-      </div>
+        </div>
+      </details>
     </div>
   </header>
 
@@ -60,9 +56,7 @@
             <span><strong data-i18n="openSave">{{openSave}}</strong><small id="file-help" data-i18n="dropHelp">{{dropHelp}}</small></span>
             <span class="button primary" aria-hidden="true" data-i18n="choose">{{choose}}</span>
           </button>
-          <div class="intake-footer">
-            <span><i class="local-dot"></i><span data-i18n="private">{{private}}</span></span>
-          </div>
+          <p class="intake-footer" data-i18n="private">{{private}}</p>
         </section>
         <aside class="panel instructions">
           <h2 data-i18n="where">{{where}}</h2>
@@ -95,8 +89,16 @@
   </main>
 
   <footer class="shell footer">
-    <span data-i18n="about">{{about}}</span>
-    <div><a href="{{repoUrl}}" data-i18n="source">{{source}}</a><a id="license" href="{{prefix}}LICENSE">GPL-3.0</a></div>
+    <p class="footer-about" data-i18n="about">{{about}}</p>
+    <div class="footer-links">
+      <a class="repo-link" href="{{repoUrl}}">
+        <span class="repo-icon" aria-hidden="true"></span>
+        <span class="sr-only" data-i18n="source">{{source}}</span>
+        <span>{{repoLabel}}</span>
+      </a>
+      <a id="license" href="{{prefix}}LICENSE">GPL-3.0</a>
+    </div>
+    <p class="developer-credit" lang="en">Developed by <a href="{{profileUrl}}">Francy02</a></p>
   </footer>
   <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
   <dialog id="dialog" aria-labelledby="dialog-title">

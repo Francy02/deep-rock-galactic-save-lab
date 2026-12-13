@@ -5,8 +5,6 @@ export default {
   heroDescription: "Edita los créditos, minerales, niveles de clase y overclocks de tu partida guardada de Deep Rock Galactic en Steam.",
   skip: "Ir al contenido",
   homeAria: "Inicio de Deep Rock Save Lab",
-  local: "Funciona en el navegador",
-  openFile: "Abrir archivo",
   language: "Idioma",
   openSave: "Abrir una partida",
   dropHelp: "Arrastra aquí un archivo .sav de Steam o selecciónalo en tu dispositivo.",
