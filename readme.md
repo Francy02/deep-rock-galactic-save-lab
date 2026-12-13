@@ -32,4 +32,6 @@ Save Lab is maintained by [Francy02](https://github.com/Francy02). The save form
 
 Save Lab is an independent project. The source is available under [GPL-3.0](LICENSE).
 
-The [official Deep Rock Galactic site](https://www.deeprockgalactic.com/) inspired the palette and type. [Raleway](web/raleway-OFL.txt) and [Abel](web/abel-OFL.txt) are available under the SIL Open Font License. The [GitHub icon](https://fontawesome.com/icons/github?f=brands&s=solid), also used by MrMarble's editor, is from Font Awesome Free by Fonticons, Inc. under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The [official Deep Rock Galactic site](https://www.deeprockgalactic.com/) inspired the palette and type. [Raleway](web/raleway-OFL.txt), [Abel](web/abel-OFL.txt) and [Barlow Condensed](web/barlow-condensed-OFL.txt), which stands in for the site's licensed Rift Soft headings, are available under the SIL Open Font License.
+
+The resource, class, promotion and forge images in [web/img](web/img) are Deep Rock Galactic artwork © Ghost Ship Games, resized from the assets of [MrMarble's DRG Editor](https://github.com/MrMarble/drg-editor). Save Lab is not affiliated with Ghost Ship Games. The [GitHub icon](https://fontawesome.com/icons/github?f=brands&s=solid), also used by MrMarble's editor, is from Font Awesome Free by Fonticons, Inc. under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

@@ -8,9 +8,11 @@ const out = resolve(process.argv[2] ?? join(root, "dist/web"));
 const publicUrl = "https://francy02.github.io/deep-rock-save-lab/";
 const repoUrl = "https://github.com/Francy02/deep-rock-save-lab";
 const repoLabel = new URL(repoUrl).pathname;
-const assets = ["app.mjs", "i18n.mjs", "save.mjs", "save-format.json", "styles.css",
+const assets = ["app.mjs", "i18n.mjs", "images.mjs", "save.mjs", "save-format.json", "styles.css",
   "raleway-latin.woff2", "raleway-latin-ext.woff2", "raleway-OFL.txt",
-  "abel-latin.woff2", "abel-OFL.txt", "github.svg", "lab.png"];
+  "abel-latin.woff2", "abel-OFL.txt",
+  "barlow-condensed-latin.woff2", "barlow-condensed-latin-ext.woff2", "barlow-condensed-OFL.txt",
+  "github.svg", "lab.png"];
 const template = await readFile(join(root, "web/index.html"), "utf8");
 
 function escape(value) {
@@ -24,6 +26,7 @@ await Promise.all([
   ...assets.map((name) => copyFile(join(root, "web", name), join(out, name))),
   ...["game_data.json", "LICENSE"].map((name) => copyFile(join(root, name), join(out, name))),
   cp(join(root, "web/locales"), join(out, "locales"), { recursive: true }),
+  cp(join(root, "web/img"), join(out, "img"), { recursive: true }),
 ]);
 
 const locales = Object.keys(languages);

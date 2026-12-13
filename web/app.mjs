@@ -1,5 +1,6 @@
 import { MAX_FILE_BYTES, MAX_INT, SaveError, inventoryDelta, readSave, splitXp, writeSave } from "./save.mjs";
 import { chooseLocale, languages, translate } from "./i18n.mjs";
+import { dwarfImage, groupIcons, imagePath, promotionImage, resourceIcons } from "./images.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const page = $("#editor-page");
@@ -52,8 +53,21 @@ function action(label, callback, options = {}) {
   return button;
 }
 
+function picture(path, size, className = "icon") {
+  return el("img", { src: new URL(path, import.meta.url).href, alt: "", width: size, height: size,
+    class: className, decoding: "async" });
+}
+
+function icon(name, size = 32) {
+  return picture(imagePath(name), size);
+}
+
 function card(title, ...children) {
   return el("section", { class: "panel card" }, el("h3", {}, title), ...children);
+}
+
+function iconCard(name, title, ...children) {
+  return el("section", { class: "panel card" }, el("h3", { class: "with-icon" }, icon(name, 36), title), ...children);
 }
 
 function announce(message) {
@@ -161,8 +175,9 @@ function selectField(label, pairs, selected, callback) {
 
 function renderResources() {
   return el("div", { class: "cards" }, ...Object.entries(groups).map(([title, keys]) => (
-    card(t(title), el("div", { class: "fields" }, ...keys.map((key) => (
-      el("label", { class: "field" }, el("span", {}, labelFor(key)), valueField(key))
+    iconCard(groupIcons[title], t(title), el("div", { class: "fields" }, ...keys.map((key) => (
+      el("label", { class: "field" }, el("span", { class: "field-label" }, icon(resourceIcons[key]), labelFor(key)),
+        valueField(key))
     ))))
   )));
 }
@@ -183,13 +198,24 @@ function dwarfCard(dwarf) {
     applyXp(Math.min(table[maxLevel - 1], table[current.level - 1] + value));
   }, table[maxLevel - 1]);
   const total = el("span", { class: "muted" });
+  const badge = el("span", { class: "level-badge" });
+  const emblem = picture(imagePath("level"), 44, "emblem");
   const progress = el("progress", { "aria-label": t("dwarfNext", { name: dwarf }), max: "1", value: "0" });
   const ranks = format.promotionRanks.slice(0, lastRank)
     .map((name, value) => [value, value === 0 ? t("none") : name]);
   const originalPromotion = session.save.values[promoKey];
   if (originalPromotion >= lastRank) ranks.push([originalPromotion, t("legendaryRank", { count: originalPromotion })]);
   const promotions = selectField(t("dwarfPromotion", { name: dwarf }), ranks,
-    session.edited[promoKey], (value) => setValue(promoKey, Number(value)));
+    session.edited[promoKey], (value) => {
+      setValue(promoKey, Number(value));
+      showEmblem();
+    });
+  function showEmblem() {
+    const path = promotionImage(session.edited[promoKey]);
+    emblem.classList.toggle("empty", !path);
+    if (path) emblem.src = new URL(path, import.meta.url).href;
+  }
+  showEmblem();
   function applyXp(value) {
     setValue(xpKey, value);
     sync();
@@ -198,6 +224,7 @@ function dwarfCard(dwarf) {
     const xp = session.edited[xpKey];
     const current = splitXp(xp, table);
     level.value = current.level;
+    badge.textContent = current.level;
     levelXp.value = current.remainder;
     levelXp.disabled = current.level === maxLevel;
     total.textContent = t("totalXp", { xp: numbers.format(xp) });
@@ -205,15 +232,20 @@ function dwarfCard(dwarf) {
     progress.value = current.level === maxLevel ? 1 : current.remainder;
   }
   sync();
-  const result = card(dwarf, total, el("div", { class: "progress-track" }, progress),
+  const header = el("div", { class: "dwarf-header" },
+    picture(dwarfImage(dwarf), 64, "portrait"),
+    el("div", {}, el("h3", {}, dwarf), total),
+    el("span", { class: "level-mark", title: t("level") }, icon("level", 22), badge));
+  return el("section", { class: `panel card dwarf-card dwarf-${dwarf.toLowerCase()}` }, header,
+    el("div", { class: "progress-track" }, progress),
     el("div", { class: "pair" }, el("label", {}, t("level"), level), el("label", {}, t("progressXp"), levelXp)),
-    el("label", { class: "field promotion" }, t("promotion"), promotions));
-  result.classList.add("dwarf-card", `dwarf-${dwarf.toLowerCase()}`);
-  return result;
+    el("label", { class: "field promotion" }, el("span", { class: "field-label" }, emblem, t("promotion")), promotions));
 }
 
 function seasonCard() {
-  if (!session.save.seasons.length) return card(t("performancePass"), el("p", { class: "muted" }, t("seasonAbsent")));
+  if (!session.save.seasons.length) {
+    return iconCard("performance-pass", t("performancePass"), el("p", { class: "muted" }, t("seasonAbsent")));
+  }
   const fields = el("div", { class: "fields pass-fields" });
   const seasons = session.save.seasons.map((number) => [
     number, `${t("seasonPattern", { number: String(number).padStart(2, "0") })} · ${format.seasons[number]}`,
@@ -239,11 +271,12 @@ function seasonCard() {
     }
     fields.replaceChildren(
       el("div", { class: "pair" }, el("label", {}, t("level"), level), el("label", {}, t("progressXp"), remainder)),
-      el("label", { class: "field" }, "Scrip", valueField(scripKey)),
+      el("label", { class: "field" }, el("span", { class: "field-label" }, icon(resourceIcons.scrip), "Scrip"),
+        valueField(scripKey)),
     );
   }
   renderFields();
-  return card(t("performancePass"), select, fields);
+  return iconCard("performance-pass", t("performancePass"), select, fields);
 }
 
 function renderProgress() {
@@ -339,9 +372,11 @@ function renderForge() {
         announce(t(remove ? "removed" : "added", { name: item.name }));
       }, { disabled: !forgeAvailable || item.status === "forged", "data-id": item.id,
         "aria-label": t(remove ? "removeItem" : "addItem", { name: item.name }) });
-      return el("div", { class: "forge-row" },
-        el("span", {}, el("strong", {}, item.name), el("small", {}, detail)),
-        el("span", { class: `status ${item.status}` }, t(statusNames[item.status])), button);
+      const avatar = item.dwarf ? picture(dwarfImage(item.dwarf), 40, "avatar") : el("span", { class: "avatar" });
+      const status = el("span", { class: `status ${item.status}` }, t(statusNames[item.status]));
+      if (item.status === "forged") status.prepend(icon("forged", 18));
+      return el("div", { class: "forge-row" }, avatar,
+        el("span", {}, el("strong", {}, item.name), el("small", {}, detail)), status, button);
     }));
     if (!results.length) list.append(el("p", { class: "muted" }, t("noMatches")));
     count.textContent = results.length ? t("resultCount", {

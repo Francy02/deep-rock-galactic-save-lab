@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#171717">
+  <meta name="theme-color" content="#131313">
   <meta name="description" content="{{description}}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Deep Rock Save Lab">
@@ -48,11 +48,17 @@
           <h1 id="welcome-title"><span>Deep Rock Galactic</span> <em data-i18n="heroAction">{{heroAction}}</em></h1>
           <p data-i18n="heroDescription">{{heroDescription}}</p>
         </div>
+        <div class="hero-crew" aria-hidden="true">
+          <img src="{{prefix}}img/driller.webp" alt="" width="132" height="132">
+          <img src="{{prefix}}img/engineer.webp" alt="" width="132" height="132">
+          <img src="{{prefix}}img/gunner.webp" alt="" width="132" height="132">
+          <img src="{{prefix}}img/scout.webp" alt="" width="132" height="132">
+        </div>
       </div>
       <div class="launch-grid">
         <section class="panel intake">
           <button type="button" class="drop-zone" data-open aria-describedby="file-help">
-            <span class="upload-mark" aria-hidden="true">↑</span>
+            <span class="upload-mark" aria-hidden="true"><img src="{{prefix}}img/data.webp" alt="" width="34" height="34"></span>
             <span><strong data-i18n="openSave">{{openSave}}</strong><small id="file-help" data-i18n="dropHelp">{{dropHelp}}</small></span>
             <span class="button primary" aria-hidden="true" data-i18n="choose">{{choose}}</span>
           </button>
@@ -79,9 +85,9 @@
       </div>
       <div class="workspace-grid">
         <div class="panel navigation" role="tablist" data-i18n-aria="sections" aria-label="{{sections}}" aria-orientation="vertical">
-          <button type="button" role="tab" id="tab-resources" aria-controls="editor-page" aria-selected="true" data-page="resources"><i aria-hidden="true">◇</i> <span data-i18n="resources">{{resources}}</span></button>
-          <button type="button" role="tab" id="tab-progress" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="progress"><i aria-hidden="true">↗</i> <span data-i18n="progress">{{progress}}</span></button>
-          <button type="button" role="tab" id="tab-forge" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="forge"><i aria-hidden="true">⊞</i> <span data-i18n="forge">{{forge}}</span></button>
+          <button type="button" role="tab" id="tab-resources" aria-controls="editor-page" aria-selected="true" data-page="resources"><img src="{{prefix}}img/resources.webp" alt="" width="26" height="26"> <span data-i18n="resources">{{resources}}</span></button>
+          <button type="button" role="tab" id="tab-progress" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="progress"><img src="{{prefix}}img/level.webp" alt="" width="26" height="26"> <span data-i18n="progress">{{progress}}</span></button>
+          <button type="button" role="tab" id="tab-forge" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="forge"><img src="{{prefix}}img/forged.webp" alt="" width="26" height="26"> <span data-i18n="forge">{{forge}}</span></button>
         </div>
         <section id="editor-page" class="editor-page" role="tabpanel" aria-labelledby="tab-resources" tabindex="0"></section>
       </div>
@@ -90,6 +96,7 @@
 
   <footer class="shell footer">
     <p data-i18n="about">{{about}}</p>
+    <p class="art-credit" data-i18n="artCredit">{{artCredit}}</p>
     <div class="footer-links">
       <a class="repo-link" href="{{repoUrl}}">
         <span class="repo-icon" aria-hidden="true"></span>

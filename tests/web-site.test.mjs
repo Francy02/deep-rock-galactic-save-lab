@@ -45,3 +45,25 @@ test("static language pages have distinct canonical URLs and reciprocal alternat
     assert.doesNotMatch(html, /id="demo"|excavation\.jpg|\{\{\w+\}\}/i);
   }
 });
+
+test("every game image the interface references is in the build", async () => {
+  const { dwarfImage, groupIcons, imagePath, pageIcons, promotionEmblems, promotionImage, resourceIcons } =
+    await import("../web/images.mjs");
+  const names = [...Object.values(resourceIcons), ...Object.values(groupIcons), ...Object.values(pageIcons),
+    "performance-pass", "level", "forged"];
+  const paths = [
+    ...names.map(imagePath),
+    ...["Driller", "Engineer", "Gunner", "Scout"].map(dwarfImage),
+    ...Array.from({ length: promotionEmblems + 3 }, (_, rank) => promotionImage(rank + 1)),
+  ];
+  for (const locale of Object.keys(languages)) {
+    const html = fs.readFileSync(path.join(output, localePath(locale), "index.html"), "utf8");
+    const prefix = locale === "en" ? "./" : "../";
+    for (const [, src] of html.matchAll(/<img src="([^"]+)"/g)) {
+      assert.ok(src.startsWith(prefix), src);
+      paths.push(src.slice(prefix.length));
+    }
+  }
+  assert.equal(promotionImage(0), null);
+  for (const file of new Set(paths)) assert.ok(fs.existsSync(path.join(output, file)), file);
+});

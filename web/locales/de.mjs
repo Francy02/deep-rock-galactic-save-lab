@@ -20,6 +20,7 @@ export default {
   progress: "Fortschritt",
   forge: "Schmiede",
   about: "Save Lab · Unabhängiger Editor für Deep Rock Galactic",
+  artCredit: "Bilder aus Deep Rock Galactic © Ghost Ship Games.",
   source: "Quellcode",
   reviewIntro: "Prüfe deine Änderungen vor dem Herunterladen der bearbeiteten Kopie.",
   back: "Zurück zum Editor",

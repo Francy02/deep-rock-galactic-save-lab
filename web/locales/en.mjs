@@ -20,6 +20,7 @@ export default {
   progress: "Progression",
   forge: "Forge",
   about: "Save Lab · An independent editor for Deep Rock Galactic",
+  artCredit: "Deep Rock Galactic images © Ghost Ship Games.",
   source: "Source code",
   reviewIntro: "Check your changes before downloading the edited copy.",
   back: "Back to editor",
