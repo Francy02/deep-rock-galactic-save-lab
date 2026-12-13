@@ -269,3 +269,12 @@ export function splitXp(xp, table) {
   while (level > 1 && xp < table[level - 1]) level--;
   return { level, remainder: level === table.length ? 0 : xp - table[level - 1] };
 }
+
+export function inventoryDelta(originalIds, currentIds) {
+  const original = new Set(originalIds);
+  const current = new Set(currentIds);
+  return {
+    added: [...current].filter((id) => !original.has(id)),
+    removed: [...original].filter((id) => !current.has(id)),
+  };
+}

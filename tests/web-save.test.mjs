@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { readSave, splitXp, writeSave } from "../web/save.mjs";
+import { inventoryDelta, readSave, splitXp, writeSave } from "../web/save.mjs";
 
 const output = process.env.WEB_DIST ?? "dist/web";
 const format = JSON.parse(fs.readFileSync(path.join(output, "save-format.json")));
@@ -72,4 +72,11 @@ test("preserves duplicate inventory entries already present in the input", () =>
   const owned = [...save.owned, id];
   assert.deepEqual(parse(write(save, { values: save.values, owned })).owned, owned);
   assert.throws(() => write(save, { values: save.values, owned: [...owned, id] }), { code: "errorDuplicate" });
+});
+
+test("the change review handles existing inventory entries and reports each added or removed schematic once", () => {
+  const save = parse(fixture());
+  assert.deepEqual(inventoryDelta(save.owned, [...save.owned]), { added: [], removed: [] });
+  const current = [...save.owned.slice(1), "NEW", "NEW"];
+  assert.deepEqual(inventoryDelta(save.owned, current), { added: ["NEW"], removed: [save.owned[0]] });
 });

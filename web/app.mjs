@@ -1,4 +1,4 @@
-import { MAX_FILE_BYTES, MAX_INT, SaveError, readSave, splitXp, writeSave } from "./save.mjs";
+import { MAX_FILE_BYTES, MAX_INT, SaveError, inventoryDelta, readSave, splitXp, writeSave } from "./save.mjs";
 import { chooseLocale, languages, translate } from "./i18n.mjs";
 
 const $ = (selector) => document.querySelector(selector);
@@ -95,9 +95,9 @@ function changeList() {
   const { save, edited, owned, maxWeapons } = session;
   const changes = Object.entries(edited).flatMap(([key, value]) => value === save.values[key] ? []
     : [`${labelFor(key)}: ${numbers.format(save.values[key])} → ${numbers.format(value)}`]);
-  const original = new Set(save.owned);
-  for (const id of owned) if (!original.has(id)) changes.push(t("added", { name: items.get(id)?.name ?? id }));
-  for (const id of original) if (!owned.has(id)) changes.push(t("removed", { name: items.get(id)?.name ?? id }));
+  const { added, removed } = inventoryDelta(save.owned, owned);
+  for (const id of added) changes.push(t("added", { name: items.get(id)?.name ?? id }));
+  for (const id of removed) changes.push(t("removed", { name: items.get(id)?.name ?? id }));
   if (maxWeapons) changes.push(t("maintenanceMaxed"));
   return changes;
 }
