@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { chooseLocale, languages, localePath, messages, translate } from "../web/i18n.mjs";
 
 const output = process.env.WEB_DIST ?? "dist/web";
-const root = "https://francy02.github.io/deep-rock-save-lab/";
+const root = "https://francy02.github.io/deep-rock-galactic-save-lab/";
 const placeholders = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 
 test("detects the browser language in preference order and falls back to English", () => {

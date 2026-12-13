@@ -1,17 +1,17 @@
 # Deep Rock Galactic Save Lab
 
-**[Open Deep Rock Galactic Save Lab](https://francy02.github.io/deep-rock-save-lab/)**
+**[Open Deep Rock Galactic Save Lab](https://francy02.github.io/deep-rock-galactic-save-lab/)**
 
 Deep Rock Galactic Save Lab is a free browser save editor for Deep Rock Galactic Steam saves through **Season 07: Contingency Protocol**. Open a `.sav` file to edit credits, minerals, class progression, the Performance Pass, weapon maintenance, the Jetty Boots leaderboard, and overclocks, which you can also forge directly. Review the changes before downloading an edited copy. The save is processed on your device.
 
 The editor follows your browser language and offers a manual language menu. It supports English, Italian, German, French, Spanish, and Brazilian Portuguese. Overclock and cosmetic names come from the English game catalog.
 
-- [Italiano](https://francy02.github.io/deep-rock-save-lab/it/)
-- [Deutsch](https://francy02.github.io/deep-rock-save-lab/de/)
-- [Français](https://francy02.github.io/deep-rock-save-lab/fr/)
-- [Español](https://francy02.github.io/deep-rock-save-lab/es/)
-- [Português (Brasil)](https://francy02.github.io/deep-rock-save-lab/pt-br/)
-- [Sitemap](https://francy02.github.io/deep-rock-save-lab/sitemap.xml)
+- [Italiano](https://francy02.github.io/deep-rock-galactic-save-lab/it/)
+- [Deutsch](https://francy02.github.io/deep-rock-galactic-save-lab/de/)
+- [Français](https://francy02.github.io/deep-rock-galactic-save-lab/fr/)
+- [Español](https://francy02.github.io/deep-rock-galactic-save-lab/es/)
+- [Português (Brasil)](https://francy02.github.io/deep-rock-galactic-save-lab/pt-br/)
+- [Sitemap](https://francy02.github.io/deep-rock-galactic-save-lab/sitemap.xml)
 
 ## Build and test
 
