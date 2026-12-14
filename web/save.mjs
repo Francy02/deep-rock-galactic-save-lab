@@ -101,8 +101,7 @@ const structType = nameTag("StructProperty");
 const arrayType = nameTag("ArrayProperty");
 const ownedName = nameTag("OwnedSchematics");
 const ownedTag = bytes(ownedName, arrayType);
-const forgedName = nameTag("ForgedSchematics");
-const forgedTag = bytes(forgedName, arrayType);
+const forgedTag = bytes(nameTag("ForgedSchematics"), arrayType);
 
 function guidArrayEntry(name, tag, ids) {
   const data = bytes(...ids.map(hex));
@@ -142,7 +141,6 @@ function forgeFields(data, view) {
   const existing = ownedPosition < 0 ? null : guidArray(data, view, ownedPosition, ownedTag, end);
   return {
     forged: forged?.ids ?? [], owned: existing?.ids ?? [],
-    forgedStart: forged ? forgedPosition : null, forgedEnd: forged?.end ?? null,
     start: existing ? ownedPosition : forged?.end ?? null,
     end: existing?.end ?? forged?.end ?? null,
     sizeOffset, size, editable: Boolean(forged),
@@ -155,16 +153,10 @@ function countIds(ids) {
   return counts;
 }
 
-// Forging is one-way: every schematic the input had forged stays forged, and each new one appears once.
-function validateInventory(save, owned, forged) {
-  const originalForged = countIds(save.forged);
-  const forgedCounts = countIds(forged);
-  for (const [id, count] of originalForged) {
-    if ((forgedCounts.get(id) ?? 0) < count) throw new SaveError("errorForge");
-  }
-  for (const [id, count] of forgedCounts) {
-    if (count > Math.max(originalForged.get(id) ?? 0, 1)) throw new SaveError("errorDuplicate");
-  }
+// Schematics are only added or removed, never forged: a schematic the save has forged cannot be added
+// again, and nothing new appears more than once.
+function validateInventory(save, owned) {
+  const forgedCounts = countIds(save.forged);
   const allowed = countIds(save.owned);
   const counts = new Map();
   for (const id of owned) {
@@ -393,26 +385,16 @@ export function writeSave(save, edits, format, catalog) {
     view.setUint8(weapon.offset + 0xce, 1);
     weaponXp.set(Number(index), xp);
   }
-  const forged = edits.forged ?? save.forged;
-  const ownedChanged = edits.owned.join(",") !== save.owned.join(",");
-  const forgedChanged = forged.join(",") !== save.forged.join(",");
-  if (ownedChanged || forgedChanged) {
+  // Forging only in the save's forged list leaves the overclock unusable in game (the game also tracks
+  // it elsewhere), so the forged list is never written: schematics are forged in game.
+  if (edits.forged && edits.forged.join(",") !== save.forged.join(",")) throw new SaveError("errorForge");
+  if (edits.owned.join(",") !== save.owned.join(",")) {
     const forge = save.forge;
     if (!forge?.editable) throw new SaveError("forgeRequired");
-    validateInventory(save, edits.owned, forged);
-    const parts = [];
-    if (ownedChanged) {
-      parts.push({ start: forge.start, end: forge.end,
-        entry: edits.owned.length ? guidArrayEntry(ownedName, ownedTag, edits.owned) : new Uint8Array() });
-    }
-    if (forgedChanged) {
-      parts.push({ start: forge.forgedStart, end: forge.forgedEnd, entry: guidArrayEntry(forgedName, forgedTag, forged) });
-    }
-    const growth = parts.reduce((total, part) => total + part.entry.length - (part.end - part.start), 0);
-    view.setBigUint64(forge.sizeOffset, BigInt(forge.size + growth), true);
-    for (const part of parts.sort((a, b) => b.start - a.start)) {
-      output = bytes(output.subarray(0, part.start), part.entry, output.subarray(part.end));
-    }
+    validateInventory(save, edits.owned);
+    const entry = edits.owned.length ? guidArrayEntry(ownedName, ownedTag, edits.owned) : new Uint8Array();
+    view.setBigUint64(forge.sizeOffset, BigInt(forge.size + entry.length - (forge.end - forge.start)), true);
+    output = bytes(output.subarray(0, forge.start), entry, output.subarray(forge.end));
   }
   if (insertPerks !== null) {
     const position = find(output, bytes(nameTag("UnLockedMissions"), arrayType));
@@ -440,7 +422,7 @@ export function writeSave(save, edits, format, catalog) {
     throw new SaveError("errorVerify");
   }
   if (Object.entries(edits.values).some(([key, value]) => checked.values[key] !== value) ||
-      checked.owned.join(",") !== edits.owned.join(",") || checked.forged.join(",") !== forged.join(",") ||
+      checked.owned.join(",") !== edits.owned.join(",") || checked.forged.join(",") !== save.forged.join(",") ||
       [...weaponXp].some(([index, xp]) => checked.weapons[index]?.xp !== xp || !checked.weapons[index].levelup)) {
     throw new SaveError("errorVerify");
   }

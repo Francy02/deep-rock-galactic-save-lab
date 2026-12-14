@@ -131,16 +131,12 @@ function weaponName(weapon, index) {
 
 function changeList() {
   if (!session) return [];
-  const { save, edited, owned, forged, weaponTargets } = session;
+  const { save, edited, owned, weaponTargets } = session;
   const changes = Object.entries(edited).flatMap(([key, value]) => value === save.values[key] ? []
     : [`${labelFor(key)}: ${numbers.format(save.values[key])} → ${numbers.format(value)}`]);
-  const forgedNow = inventoryDelta(save.forged, forged).added;
   const { added, removed } = inventoryDelta(save.owned, owned);
-  for (const id of forgedNow) changes.push(t("forgedChange", { name: items.get(id)?.name ?? id }));
   for (const id of added) changes.push(t("added", { name: items.get(id)?.name ?? id }));
-  for (const id of removed.filter((id) => !forgedNow.includes(id))) {
-    changes.push(t("removed", { name: items.get(id)?.name ?? id }));
-  }
+  for (const id of removed) changes.push(t("removed", { name: items.get(id)?.name ?? id }));
   for (const [index, target] of Object.entries(weaponTargets)) {
     const weapon = save.weapons[index];
     if (target > weapon.level) {
@@ -185,7 +181,7 @@ function updateSummary() {
 }
 
 function editSignature() {
-  return JSON.stringify([session.edited, session.owned, session.forged, session.weaponTargets, unlockEdits()]);
+  return JSON.stringify([session.edited, session.owned, session.weaponTargets, unlockEdits()]);
 }
 
 function setValue(key, value) {
@@ -467,30 +463,12 @@ function addMaterials(button) {
   announce(label);
 }
 
-function isOverclock(id) {
-  return items.get(id)?.category === "Weapons";
-}
-
-// Forging an owned schematic moves it from the owned list; undo puts back what was there.
-function forgeSchematic(id) {
-  const count = session.owned.filter((owned) => owned === id).length;
-  session.owned = session.owned.filter((owned) => owned !== id);
-  session.forged.push(id);
-  session.forgedFrom.set(id, count);
-}
-
-function unforgeSchematic(id) {
-  session.forged.splice(session.forged.lastIndexOf(id), 1);
-  for (let count = session.forgedFrom.get(id) ?? 0; count > 0; count--) session.owned.push(id);
-  session.forgedFrom.delete(id);
-}
-
-// Forge schematics with their state and the actions the save allows; redraws only its own rows.
+// Forge schematics with their state; they can be added or removed, and are forged in game.
 function schematicList(list, onChange) {
   const forgeAvailable = session.save.forge?.editable;
   const body = el("div", { class: "schematic-list" });
   function render(focusId = null) {
-    const forged = new Set(session.forged);
+    const forged = new Set(session.save.forged);
     const owned = new Set(session.owned);
     body.replaceChildren(...list.map((item) => {
       const state = forged.has(item.id) ? "forged" : owned.has(item.id) ? "owned" : "available";
@@ -502,22 +480,13 @@ function schematicList(list, onChange) {
         announce(t(message, { name: item.name }));
       };
       const buttons = [];
-      if (state === "forged") {
-        if (session.forgedFrom.has(item.id)) {
-          buttons.push(action(t("unforge"), change(() => unforgeSchematic(item.id), "unforgeItem"),
-            { disabled: !forgeAvailable, "data-id": item.id, "aria-label": t("unforgeItem", { name: item.name }) }));
-        }
-      } else {
+      if (state !== "forged") {
         const remove = state === "owned";
         buttons.push(action(t(remove ? "remove" : "add"), change(() => {
           if (remove) session.owned = session.owned.filter((id) => id !== item.id);
           else session.owned.push(item.id);
         }, remove ? "removed" : "added"), { disabled: !forgeAvailable, "data-id": item.id,
           "aria-label": t(remove ? "removeItem" : "addItem", { name: item.name }) }));
-        if (isOverclock(item.id)) {
-          buttons.push(action(t("forge"), change(() => forgeSchematic(item.id), "forgedChange"),
-            { disabled: !forgeAvailable, "aria-label": t("forgeItem", { name: item.name }) }));
-        }
       }
       const status = el("span", { class: `status ${state}` }, t(statusNames[state]));
       if (state === "forged") status.prepend(icon("forged", 18));
@@ -533,7 +502,7 @@ function schematicList(list, onChange) {
 function schematicGroup(title, list, open = false) {
   const counter = el("span", { class: "muted" });
   const update = () => {
-    const forged = new Set(session.forged);
+    const forged = new Set(session.save.forged);
     counter.textContent = t("forgedCount", {
       count: numbers.format(list.filter((item) => forged.has(item.id)).length), total: numbers.format(list.length) });
   };
@@ -598,7 +567,8 @@ function dwarfGear(dwarf, kind) {
 
 function weaponsTab(dwarf) {
   const overclocks = [...items.values()].filter((item) => item.category === "Weapons" && item.dwarf === dwarf);
-  return el("div", { class: "stack" }, forgeNotice(), el("p", { class: "muted tab-intro" }, t("maintDescription")),
+  return el("div", { class: "stack" }, forgeNotice(),
+    el("p", { class: "muted tab-intro" }, t("maintDescription"), " ", t("overclockHint")),
     ...dwarfGear(dwarf, "weapon").map(([id, info]) => {
     const own = overclocks.filter((item) => item.weapon.toLowerCase() === info.name.toLowerCase());
     return el("section", { class: "panel card weapon-card" },
@@ -694,16 +664,7 @@ function quickActions(dwarf) {
     announce(t("buyAllUpgrades"));
   });
   upgrades.disabled = !purchased;
-  const forge = action(t("forgeOwned"), () => {
-    const ids = [...new Set(session.owned)].filter((id) => isOverclock(id) && items.get(id).dwarf === dwarf);
-    ids.forEach(forgeSchematic);
-    updateSummary();
-    renderPage();
-    announce(t("forgeOwnedDone", { count: numbers.format(ids.length) }));
-  });
-  forge.disabled = !session.save.forge?.editable
-    || !session.owned.some((id) => isOverclock(id) && items.get(id).dwarf === dwarf);
-  return el("div", { class: "quick-actions" }, el("span", { class: "muted" }, t("quickActions")), upgrades, maintenance, forge);
+  return el("div", { class: "quick-actions" }, el("span", { class: "muted" }, t("quickActions")), upgrades, maintenance);
 }
 
 function renderDwarf(dwarf) {
@@ -751,7 +712,7 @@ function renderPage() {
 
 function start(save, name) {
   session = { save, name, page: "resources", dwarfTab: "weapons", season: save.seasons.at(-1), weaponTargets: {},
-    edited: { ...save.values }, owned: [...save.owned], forged: [...save.forged], forgedFrom: new Map(),
+    edited: { ...save.values }, owned: [...save.owned],
     unlocks: emptyUnlocks(), exported: "" };
   $("#welcome").hidden = true;
   $("#workspace").hidden = false;
@@ -875,8 +836,6 @@ $("#close-dialog").addEventListener("click", () => dialog.close());
 $("#reset").addEventListener("click", () => {
   session.edited = { ...session.save.values };
   session.owned = [...session.save.owned];
-  session.forged = [...session.save.forged];
-  session.forgedFrom = new Map();
   session.weaponTargets = {};
   session.unlocks = emptyUnlocks();
   dialog.close();
@@ -888,7 +847,7 @@ $("#reset").addEventListener("click", () => {
 $("#export").addEventListener("click", () => {
   try {
     const data = writeSave(session.save, { values: session.edited, owned: session.owned,
-      forged: session.forged, weapons: session.weaponTargets, unlocks: unlockEdits() }, format, catalog);
+      weapons: session.weaponTargets, unlocks: unlockEdits() }, format, catalog);
     download(data, `${session.name.replace(/\.sav$/i, "")}.edited.sav`);
     session.exported = editSignature();
     dialog.close();

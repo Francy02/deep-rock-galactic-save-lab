@@ -83,23 +83,25 @@ test("the change review handles existing inventory entries and reports each adde
   assert.deepEqual(inventoryDelta(save.owned, current), { added: ["NEW"], removed: [save.owned[0]] });
 });
 
-test("forges owned and catalog overclocks but never unforges the original ones", () => {
+test("adds and removes schematics but never forges or unforges them", () => {
   const save = parse(fixture());
   const ownedOverclock = save.owned.find((id) => catalog.items.Weapons[id]);
   const fresh = Object.keys(catalog.items.Weapons).find((id) => !save.owned.includes(id) && !save.forged.includes(id));
-  const owned = save.owned.filter((id) => id !== ownedOverclock);
-  const forged = [...save.forged, ownedOverclock, fresh];
-  const updated = parse(write(save, { values: save.values, owned, forged }));
+  const owned = [...save.owned.filter((id) => id !== ownedOverclock), fresh];
+  const updated = parse(write(save, { values: save.values, owned }));
   assert.deepEqual(updated.owned, owned);
-  assert.deepEqual(updated.forged, forged);
+  assert.deepEqual(updated.forged, save.forged);
   assert.deepEqual(updated.values, save.values);
-  const emptied = parse(write(save, { values: save.values, owned: [], forged: [...save.forged, ...new Set(save.owned)] }));
-  assert.deepEqual(emptied.owned, []);
+  assert.deepEqual(parse(write(save, { values: save.values, owned: [] })).owned, []);
+  assert.throws(() => write(save, { values: save.values, owned: save.owned, forged: [...save.forged, ownedOverclock] }),
+    { code: "errorForge" });
   assert.throws(() => write(save, { values: save.values, owned: save.owned, forged: save.forged.slice(1) }),
     { code: "errorForge" });
-  assert.throws(() => write(save, { values: save.values, owned: save.owned, forged: [...save.forged, fresh, fresh] }),
+  assert.throws(() => write(save, { values: save.values, owned: [...save.owned, save.forged[0]] }),
     { code: "errorDuplicate" });
-  assert.throws(() => write(parse(fixture("sample_issue97.sav")), { values: {}, owned: [], forged: [fresh] }),
+  assert.throws(() => write(save, { values: save.values, owned: [...save.owned, fresh, fresh] }),
+    { code: "errorDuplicate" });
+  assert.throws(() => write(parse(fixture("sample_issue97.sav")), { values: {}, owned: [fresh] }),
     { code: "forgeRequired" });
 });
 

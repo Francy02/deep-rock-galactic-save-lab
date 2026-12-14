@@ -2,7 +2,7 @@
 
 **[Open Deep Rock Galactic Save Lab](https://francy02.github.io/deep-rock-galactic-save-lab/)**
 
-Deep Rock Galactic Save Lab is a free browser save editor for Deep Rock Galactic Steam saves through **Season 07: Contingency Protocol**. Open a `.sav` file to edit credits, minerals, class progression, the Performance Pass, weapon maintenance, the Jetty Boots leaderboard, and overclocks, which you can also forge directly. You can also unlock cosmetics, victory poses, pickaxe parts and Abyss Bar drinks, buy weapons, grenades and upgrades, and edit game statistics. Paid DLC items are never offered. Each dwarf has its own page with level, weapons, grenades, tools, appearance and statistics. Review the changes before downloading an edited copy. The save is processed on your device.
+Deep Rock Galactic Save Lab is a free browser save editor for Deep Rock Galactic Steam saves through **Season 07: Contingency Protocol**. Open a `.sav` file to edit credits, minerals, class progression, the Performance Pass, weapon maintenance, the Jetty Boots leaderboard, and overclock schematics, which you then forge in the game. You can also unlock cosmetics, victory poses, pickaxe parts and Abyss Bar drinks, buy weapons, grenades and upgrades, and edit game statistics. Paid DLC items are never offered. Each dwarf has its own page with level, weapons, grenades, tools, appearance and statistics. Review the changes before downloading an edited copy. The save is processed on your device.
 
 The editor follows your browser language and offers a manual language menu. It supports English, Italian, German, French, Spanish, and Brazilian Portuguese. Item, cosmetic and statistic names come from the English game catalog.
 
