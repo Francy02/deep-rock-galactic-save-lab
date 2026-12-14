@@ -6,7 +6,9 @@ export const resourceIcons = {
   BARLEY: "barley", MALT: "malt", STARCH: "starch", YEAST: "yeast",
 };
 export const groupIcons = { currencies: "credits", minerals: "resources", brewing: "barley" };
-export const pageIcons = { resources: "resources", progress: "level", forge: "forged" };
+export const pageIcons = {
+  resources: "resources", progress: "level", forge: "forged", collection: "collection", armory: "gear", stats: "stats",
+};
 export const promotionEmblems = 18;
 
 export function imagePath(name) {

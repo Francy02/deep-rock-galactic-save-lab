@@ -30,7 +30,8 @@ python tools/extract_game_assets.py --repak repak.exe --pak $pak --output "$out/
 The helper extracts `.uasset`/`.uexp` pairs for schematic banks, overclocks,
 cosmetics and seasons, plus `Game.locres`. It also includes weapon `ID_`,
 `WPN_` and `IDAT_` metadata so new weapons can be identified without an entry in
-the old catalog. Mesh and texture assets are not selected. The extracted tree
+the old catalog, together with upgrades (`UPG_`), armor blueprints, Abyss Bar
+drinks, pickaxe parts, mission statistics and the class inventory lists. Mesh and texture assets are not selected. The extracted tree
 must retain the case-sensitive `FSD/Content` paths.
 
 For multiple pak files, repeat `--pak` in base-to-patch order. Later files take
@@ -58,6 +59,21 @@ The `weapons` section maps each gun's `SaveGameID`, the GUID stored in the
 save's weapon maintenance entries, to its catalog weapon name and dwarf. The
 importer reads it from the `ID_` item identifiers under `WeaponsNTools` and
 keeps only weapons that appear in the overclock catalog.
+
+The importer also builds the sections the collection, armory and statistics
+pages use:
+
+- `drinks`: Abyss Bar drinks that have an unlock cost, with the player rank
+  they require. Starter drinks and daily specials are always available.
+- `vanity`, `victory_poses` and `pickaxe_parts`: cosmetics with their type,
+  pose or pickaxe slot, and the classes that can use them. Items acquired
+  through paid DLC, the forge, a default unlock or a linked item are left out,
+  as are unused assets and seasons that are not in `seasons`.
+- `gear`: the items in each class's `InventoryList`, with their name, kind and
+  required level. `buyable` is true for weapons and grenades that have a price.
+- `upgrades`: each upgrade's `SaveGameID`, name, item and tier, read from the
+  `UpgradeTiers` of the item blueprint.
+- `mission_stats`: the title and category of every mission statistic.
 
 `--previous` supplies the set of existing schematic GUIDs, which must not be
 lost, and any explicit weapon localization keys to retain for equivalent

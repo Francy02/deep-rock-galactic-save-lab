@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { parseGvas, writeGvas } from "../web/gvas.mjs";
 import { inventoryDelta, readSave, splitXp, weaponXpFor, writeSave } from "../web/save.mjs";
 
 const output = process.env.WEB_DIST ?? "dist/web";
@@ -132,4 +133,67 @@ test("reads the Jetty Boots leaderboard and edits only the scores", () => {
   assert.equal(unicode.values["jetty:0"], 50);
   assert.match(unicode.jetty[0], /^\p{Script=Cyrillic}+$/u);
   assert.deepEqual(parse(fixture("sample_missing_all_but_one_season.sav")).jetty, []);
+});
+
+test("rewrites every fixture byte for byte through the full property tree", () => {
+  for (const name of ["sample.sav", "sample_issue97.sav", "sample_missing_all_but_one_season.sav"]) {
+    const data = fixture(name);
+    assert.deepEqual(writeGvas(parseGvas(data)), data, name);
+  }
+});
+
+test("unlocks drinks, cosmetics, poses and pickaxe parts by adding catalog IDs", () => {
+  const save = parse(fixture());
+  const locked = (section, have, filter = () => true) => Object.entries(catalog[section])
+    .filter(([id, info]) => !have.includes(id) && filter(info)).map(([id]) => id);
+  const drinks = locked("drinks", save.unlocks.drinks);
+  const pickaxe = locked("pickaxe_parts", save.unlocks.pickaxe).slice(0, 3);
+  const vanity = locked("vanity", save.unlocks.vanity.Scout, (info) => info.dwarves.includes("Scout")).slice(0, 4);
+  const poses = locked("victory_poses", save.unlocks.poses.Gunner).slice(0, 2);
+  assert.ok(drinks.length && pickaxe.length && vanity.length && poses.length);
+  const updated = parse(write(save, { values: save.values, owned: save.owned,
+    unlocks: { drinks, pickaxe, vanity: { Scout: vanity }, poses: { Gunner: poses } } }));
+  assert.deepEqual(updated.unlocks.drinks, [...save.unlocks.drinks, ...drinks]);
+  assert.deepEqual(updated.unlocks.pickaxe, [...save.unlocks.pickaxe, ...pickaxe]);
+  assert.deepEqual(updated.unlocks.vanity.Scout, [...save.unlocks.vanity.Scout, ...vanity]);
+  assert.deepEqual(updated.unlocks.vanity.Driller, save.unlocks.vanity.Driller);
+  assert.deepEqual(updated.unlocks.poses.Gunner, [...save.unlocks.poses.Gunner, ...poses]);
+  assert.deepEqual(updated.values, save.values);
+  assert.deepEqual(updated.owned, save.owned);
+});
+
+test("buys weapons, grenades and upgrades and unlocks bought weapons", () => {
+  const save = parse(fixture("sample_issue97.sav"));
+  const buyable = Object.entries(catalog.gear).filter(([id, info]) => info.buyable && !save.unlocks.ownedItems.includes(id));
+  const weapon = buyable.find(([, info]) => info.kind === "weapon")[0];
+  const grenade = buyable.find(([, info]) => info.kind === "grenade")[0];
+  const upgrades = Object.entries(catalog.upgrades).filter(([id, info]) => info.item === weapon && !save.unlocks.upgrades.includes(id))
+    .map(([id]) => id);
+  const updated = parse(write(save, { values: save.values, owned: save.owned, unlocks: { gear: [weapon, grenade], upgrades } }));
+  assert.deepEqual(updated.unlocks.ownedItems, [...save.unlocks.ownedItems, weapon, grenade]);
+  assert.deepEqual(updated.unlocks.unlockedItems, [...save.unlocks.unlockedItems, weapon]);
+  assert.deepEqual(updated.unlocks.upgrades, [...save.unlocks.upgrades, ...upgrades]);
+});
+
+test("refuses unlocks outside the catalog and items that cannot be bought", () => {
+  const save = parse(fixture());
+  const starter = Object.entries(catalog.gear).find(([, info]) => !info.buyable)[0];
+  const edits = (unlocks) => ({ values: save.values, owned: save.owned, unlocks });
+  assert.throws(() => write(save, edits({ drinks: ["00".repeat(16)] })), { code: "errorUnlock" });
+  assert.throws(() => write(save, edits({ gear: [starter] })), { code: "errorUnlock" });
+  const driller = Object.entries(catalog.vanity).find(([, info]) => !info.dwarves.includes("Scout"))[0];
+  assert.throws(() => write(save, edits({ vanity: { Scout: [driller] } })), { code: "errorUnlock" });
+  assert.deepEqual(write(save, edits({ drinks: [...save.unlocks.drinks] })), fixture());
+});
+
+test("edits games played, hours and recorded mission statistics", () => {
+  const save = parse(fixture());
+  assert.equal(save.values["stats:games"], 135);
+  assert.equal(save.values["stats:hours"], 88);
+  const stat = save.stats.find((entry) => catalog.mission_stats[entry.id]?.name === "Missions Completed" && entry.dwarf === "Gunner");
+  assert.equal(save.values[stat.key], 62);
+  const values = { ...save.values, "stats:games": 500, "stats:hours": 1000, [stat.key]: 300 };
+  const updated = parse(write(save, { values, owned: save.owned }));
+  assert.deepEqual(updated.values, values);
+  assert.equal(updated.data.length, save.data.length);
 });

@@ -28,11 +28,18 @@ def test_metadata_selection_preserves_linux_paths_and_excludes_meshes():
         "FSD/Content/WeaponsNTools/Novel/ID_Novel.uasset",
         "FSD/Content/WeaponsNTools/Novel/IDAT_Novel.uexp",
         "FSD/Content/WeaponsNTools/Novel/WPN_Novel.uasset",
+        "FSD/Content/WeaponsNTools/Novel/UPG_Novel_Damage.uasset",
+        "FSD/Content/GameElements/Bar/Drinkables/Drink_2nd_Novel.uasset",
+        "FSD/Content/WeaponsNTools/Pickaxe/Customization/PXP_Head_Novel.uexp",
+        "FSD/Content/GameElements/KPI/MissionStats/MS_Novel.uasset",
+        "FSD/Content/Character/InventoryLists/BP_ScoutInventory.uasset",
     ]
     ignored = ["FSD/Content/Weapons/Mesh.uasset", "FSD/Content/Weapons/OC_Test.png",
                "FSD/Content/WeaponsNTools/Novel/WPN_Novel.png",
                "FSD/Content/WeaponsNTools/Novel/SK_Mesh.uasset",
-               "FSD/Content/Season_07_Challenge.uasset", "Engine/Content/OSB_Test.uasset"]
+               "FSD/Content/Season_07_Challenge.uasset", "Engine/Content/OSB_Test.uasset",
+               "FSD/Content/GameElements/Bar/Drinkables/BP_BarGlass_Novel.uasset",
+               "FSD/Content/WeaponsNTools/Pickaxe/PickAxe_Parts/SM_Head_Novel.uasset"]
     assert catalog_entries("\n".join(wanted + ignored)) == sorted(wanted)
 
 
@@ -188,3 +195,59 @@ def test_output_writes_new_catalog_and_check_compares_its_target(weapon_assets, 
     assert invoke("--output", str(output)).returncode != 0
     assert output.read_bytes() == generated
     assert previous.read_text(encoding="utf-8") == "{}"
+
+
+def test_unlockable_sections_come_from_game_assets(weapon_assets):
+    root = weapon_assets
+    drink, stat, grenade = "11" * 16, "22" * 16, "33" * 16
+    write_asset(root, "/Game/GameElements/Bar/Drinkables/Drink_2nd_Novel", [
+        ("Drink_2nd_Novel", "/Script/FSD.DrinkableDataAsset", {
+            "DrinkableName": ("TextProperty", ("Bar", "NovelDrink", "Novel Stout")),
+            "RequiredPlayerRank": ("IntProperty", 7),
+            "UnlockCost": ("MapProperty", {"/Game/Resources.RES_Barley": 3}),
+            "SaveGameID": ("StructProperty", drink),
+        }),
+    ])
+    write_asset(root, "/Game/GameElements/Bar/Drinkables/Drink_1st_Free", [
+        ("Drink_1st_Free", "/Script/FSD.DrinkableDataAsset", {
+            "DrinkableName": ("TextProperty", ("Bar", "Free", "Free Lager")),
+            "SaveGameID": ("StructProperty", "44" * 16),
+        }),
+    ])
+    write_asset(root, "/Game/GameElements/KPI/MissionStats/MS_Novel", [
+        ("MS_Novel", "/Script/FSD.MissionStat", {
+            "SaveGameID": ("StructProperty", stat),
+            "Title": ("TextProperty", ("Stats", "Novel", "Novel Missions Completed")),
+        }),
+    ])
+    grenades = "/Game/WeaponsNTools/Grenades/Novel/"
+    write_asset(root, grenades + "ID_Grenade_Novel", [
+        ("ID_Grenade_Novel", "/Script/FSD.ItemID", {
+            "ItemOwner": ("ObjectProperty", "/Game/Character/ScoutID.ScoutID"),
+            "SaveGameID": ("StructProperty", grenade),
+        }),
+    ])
+    write_asset(root, grenades + "IDAT_Grenade_Novel", [
+        ("IDAT_Grenade_Novel", "/Script/FSD.ItemData", {
+            "ItemID": ("ObjectProperty", grenades + "ID_Grenade_Novel.ID_Grenade_Novel"),
+            "Name": ("TextProperty", ("Gear", "Novel", "Novel Grenade")),
+            "CreditCost": ("IntProperty", 1200),
+            "RequiredCharacterLevel": ("IntProperty", 5),
+        }),
+    ])
+    write_asset(root, "/Game/Character/InventoryLists/BP_ScoutInventory", [
+        ("BP_ScoutInventory", "/Script/FSD.InventoryList", {
+            "Grenades": ("ArrayProperty", [grenades + "ID_Grenade_Novel.ID_Grenade_Novel",
+                                           "/Game/WeaponsNTools/Grenades/Unshipped/ID_Grenade_Gone.ID_Grenade_Gone"]),
+        }),
+    ])
+    write_locres(root, {
+        WEAPON_KEY: "Official New Weapon", ("UI", "NewOverclock"): "Official Overclock",
+        ("Bar", "NovelDrink"): "Novel Stout",
+    })
+    catalog = build_catalog([root], {})
+    assert catalog["drinks"] == {drink: {"name": "Novel Stout", "rank": 7}}
+    assert catalog["mission_stats"] == {stat: {"name": "Novel Missions Completed", "category": ""}}
+    assert catalog["gear"] == {grenade: {"name": "Novel Grenade", "dwarf": "Scout", "kind": "grenade",
+                                         "level": 5, "buyable": True}}
+    assert catalog["upgrades"] == {}

@@ -18,8 +18,12 @@ def catalog_entries(listing: str) -> list[str]:
         metadata = path.suffix in (".uasset", ".uexp") and (
             path.name.startswith(("OSB_", "OC_", "VAN_", "SKN_"))
             or (path.parts[2:3] == ("WeaponsNTools",)
-                and path.name.startswith(("ID_", "IDAT_", "WPN_")))
+                and path.name.startswith(("ID_", "IDAT_", "WPN_", "UPG_", "BP_Armor_")))
             or ("VictoryPoses/Released/" in entry and path.name.startswith("VP_"))
+            or ("/Pickaxe/Customization/" in entry and path.name.startswith("PXP_"))
+            or ("/Bar/Drinkables/" in entry and path.name.startswith("Drink_"))
+            or ("/KPI/MissionStats/" in entry and path.name.startswith(("MS_", "MSC_")))
+            or ("/Character/InventoryLists/" in entry and path.name.startswith("BP_"))
             or re.fullmatch(r"Season_\d{2}", path.stem) is not None
         )
         if localization or metadata:

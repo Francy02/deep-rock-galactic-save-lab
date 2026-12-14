@@ -90,9 +90,13 @@ class Asset:
         return f"{self.reference(entry[4])}.{name}" if entry[4] < 0 else name
 
     def properties(self, export):
-        stream = io.BytesIO(export["data"])
+        return self.read_properties(export["data"])[0]
+
+    def read_properties(self, data):
+        """Read one tagged property list; return it and the bytes consumed, including None."""
+        stream = io.BytesIO(data)
         result = {}
-        while stream.tell() + 8 <= len(export["data"]):
+        while stream.tell() + 8 <= len(data):
             name = self.names[integer(stream)]
             stream.read(4)
             if name == "None":
@@ -121,7 +125,37 @@ class Asset:
             if len(value) != size:
                 raise ValueError(f"Truncated property {name}: {self.path}")
             result[name] = (kind, metadata, value)
+        return result, stream.tell()
+
+    def struct_list(self, properties, name):
+        """Decode an ArrayProperty of structs into one property list per element."""
+        kind, metadata, data = properties[name]
+        if kind != "ArrayProperty" or metadata != "StructProperty":
+            raise ValueError(f"{name} is not a struct array in {self.path}")
+        stream = io.BytesIO(data)
+        count = integer(stream)
+        stream.seek(4 + 8 + 8 + 8 + 8 + 16)  # inner name, type, size, struct name, struct GUID
+        if integer(stream, "<B"):
+            stream.read(16)
+        rest, result = data[stream.tell():], []
+        for _ in range(count):
+            element, used = self.read_properties(rest)
+            result.append(element)
+            rest = rest[used:]
         return result
+
+    def object_list(self, properties, name):
+        """Decode an Array or Set of object references."""
+        kind, metadata, data = properties[name]
+        if metadata != "ObjectProperty" or kind not in ("ArrayProperty", "SetProperty"):
+            raise ValueError(f"{name} is not an object list in {self.path}")
+        stream = io.BytesIO(data)
+        if kind == "SetProperty" and integer(stream):
+            raise ValueError(f"Unexpected removed set entries in {self.path}")
+        return [self.reference(integer(stream)) for _ in range(integer(stream))]
+
+    def enum_value(self, properties, name):
+        return self.names[struct.unpack_from("<i", properties[name][2])[0]].rsplit("::", 1)[-1]
 
     def value(self, properties, name):
         kind, metadata, data = properties[name]
@@ -345,6 +379,195 @@ def read_seasons(paths, library, english):
     return seasons
 
 
+def text_value(owner, value, english):
+    """English text of a TextProperty: localized, string-table or culture-invariant."""
+    stream = io.BytesIO(value[2])
+    stream.read(4)
+    history = integer(stream, "<b")
+    if history == -1:
+        return fstring(stream) if integer(stream) else ""
+    if history == 0:
+        key, source = (fstring(stream), fstring(stream)), fstring(stream)
+        return english[key][1] if key in english else source  # Untranslated text keeps its source.
+    return english[localized_name(owner, value, english)][1]
+
+
+DWARF_IDS = {"DrillerID": "Driller", "EngineerID": "Engineer", "GunnerID": "Gunner", "ScoutID": "Scout"}
+VANITY_TYPES = {
+    "ArmorVanityItem": "armor", "ArmorMaterialVanityItem": "paint", "HeadVanityItem": "headwear",
+    "BeardVanityItem": "beard", "MoustacheVanityItem": "moustache", "SideburnsVanityItem": "sideburns",
+    "EyeBrowsVanityItem": "eyebrows", "BeardColorVanityItem": "hairColor",
+    "SkinColorVanityItem": "skinColor", "TattooLeftVanityItem": "tattoo", "TattooRightVanityItem": "tattoo",
+}
+PICKAXE_SLOTS = {"BladeBack": "bladeBack", "BladeMain": "blade", "Blade_Main": "blade",
+                 "BladeSpecial": "bladeSpecial", "Blade_Special": "bladeSpecial", "Handle": "handle",
+                 "Head": "head", "Material": "paint", "Pommel": "pommel", "Shaft": "shaft"}
+# Cosmetics with these acquisitions are paid DLC, forge schematics, granted by default or
+# granted together with another item, so the editor never offers them as free unlocks.
+EXCLUDED_ACQUISITIONS = {"DLCAquisition", "SchematicAquisition", "UnlockedAquisition", "LinkedAquisition"}
+
+
+def acquisition(owner, properties):
+    if "Aquisition" not in properties:
+        return None
+    reference = owner.value(properties, "Aquisition")
+    if isinstance(reference, int) and 1 <= reference <= len(owner.exports):
+        return str(owner.exports[reference - 1]["class"]).rsplit(".", 1)[-1]
+    return str(reference).rsplit(".", 1)[-1]
+
+
+def unlockable(owner, properties, package, seasons):
+    if acquisition(owner, properties) in EXCLUDED_ACQUISITIONS or "DLC" in package or "/NotUsed/" in package:
+        return False
+    if any("DLCAquisition" in str(export["class"]) for export in owner.exports):
+        return False
+    season = re.search(r"/Season(\d+)/", package)
+    return season is None or str(int(season.group(1))) in seasons
+
+
+def restricted_dwarves(owner, properties):
+    if "RestrictToCharacters" not in properties:
+        return sorted(DWARF_IDS.values())
+    names = (str(reference).rsplit(".", 1)[-1] for reference in owner.object_list(properties, "RestrictToCharacters"))
+    return sorted(DWARF_IDS[name] for name in names)
+
+
+def exports_of(paths, library, prefix, folder, classes):
+    for package, path in sorted(paths.items()):
+        if not path.name.startswith(prefix) or folder not in package:
+            continue
+        owner = library.load(package)
+        for export in owner.exports:
+            if str(export["class"]).rsplit(".", 1)[-1] in classes:
+                properties = owner.properties(export)
+                if "SaveGameID" in properties:
+                    yield package, owner, export, properties
+
+
+def read_drinks(paths, library, english):
+    """Abyss Bar drinks bought with an unlock cost; starter and daily-special drinks are always available."""
+    drinks = {}
+    for package, owner, _, properties in exports_of(paths, library, "Drink_", "/Bar/", {"DrinkableDataAsset"}):
+        # Drinks for special game modes live in subfolders and are not sold at the bar.
+        if "UnlockCost" not in properties or not package.rsplit("/", 1)[0].endswith("/Bar/Drinkables"):
+            continue
+        rank = owner.value(properties, "RequiredPlayerRank") if "RequiredPlayerRank" in properties else 0
+        drinks[owner.value(properties, "SaveGameID")] = {
+            "name": text_value(owner, properties["DrinkableName"], english), "rank": rank}
+    return dict(sorted(drinks.items(), key=lambda entry: (entry[1]["rank"], entry[1]["name"])))
+
+
+def read_cosmetics(paths, library, english, seasons):
+    vanity, poses, pickaxe = {}, {}, {}
+    for package, owner, export, properties in exports_of(paths, library, "VAN_", "/Vanity2/", set(VANITY_TYPES)):
+        if "ItemName" in properties and unlockable(owner, properties, package, seasons):
+            vanity[owner.value(properties, "SaveGameID")] = {
+                "name": text_value(owner, properties["ItemName"], english),
+                "type": VANITY_TYPES[str(export["class"]).rsplit(".", 1)[-1]],
+                "dwarves": restricted_dwarves(owner, properties)}
+    for package, owner, _, properties in exports_of(paths, library, "VP_", "/VictoryPoses/Released/", {"VictoryPose"}):
+        if "Title" in properties and unlockable(owner, properties, package, seasons):
+            poses[owner.value(properties, "SaveGameID")] = {"name": text_value(owner, properties["Title"], english)}
+    for package, owner, _, properties in exports_of(paths, library, "PXP_", "/Pickaxe/Customization/", {"PickaxePart"}):
+        if "Title" in properties and unlockable(owner, properties, package, seasons):
+            slot = next(slot for key, slot in PICKAXE_SLOTS.items() if package.rsplit("/", 1)[-1].startswith(f"PXP_{key}_"))
+            pickaxe[owner.value(properties, "SaveGameID")] = {
+                "name": text_value(owner, properties["Title"], english), "slot": slot}
+    order = lambda entries, *keys: dict(sorted(entries.items(), key=lambda e: (*[e[1][k] for k in keys], e[1]["name"], e[0])))
+    return order(vanity, "type"), order(poses), order(pickaxe, "slot")
+
+
+INVENTORY_KINDS = {"PrimaryWeapons": "weapon", "SecondaryWeapons": "weapon", "Grenades": "grenade",
+                   "TraversalTools": "tool", "ClassTools": "tool", "Armors": "tool", "Flares": "tool",
+                   "MiningTools": "tool"}
+
+
+def read_inventories(paths, library):
+    """Each class's InventoryList is the game's list of items that class can equip."""
+    inventories = {}
+    for package, path in sorted(paths.items()):
+        match = re.fullmatch(r"BP_(Driller|Engineer|Gunner|Scout)Inventory", path.stem)
+        if not match or "/Character/InventoryLists/" not in package:
+            continue
+        owner = library.load(package)
+        export = next(e for e in owner.exports if str(e["class"]).endswith(".InventoryList"))
+        properties = owner.properties(export)
+        for field, kind in INVENTORY_KINDS.items():
+            if field in properties:
+                for reference in owner.object_list(properties, field):
+                    inventories[str(reference).split(".")[0]] = (match.group(1), kind)
+    return inventories
+
+
+def read_equipment(paths, library, english):
+    """Class items with their price, and the upgrade tiers of every item blueprint."""
+    prices = {}
+    for package, path in sorted(paths.items()):
+        if not path.name.startswith("IDAT_") or not package.startswith("/Game/WeaponsNTools/"):
+            continue
+        owner = library.load(package)
+        for export in owner.exports:
+            properties = owner.properties(export) if str(export["class"]).endswith(".ItemData") else {}
+            if "CreditCost" in properties and "ItemID" in properties:
+                level = owner.value(properties, "RequiredCharacterLevel") if "RequiredCharacterLevel" in properties else 0
+                prices[owner.value(properties, "ItemID").split(".")[0]] = (
+                    text_value(owner, properties["Name"], english), level)
+    gear, upgrades = {}, {}
+    for package, (dwarf, kind) in sorted(read_inventories(paths, library).items()):
+        if package not in paths:
+            continue
+        owner = library.load(package)
+        export = next((e for e in owner.exports if str(e["class"]).endswith(".ItemID")), None)
+        properties = owner.properties(export) if export else {}
+        if "SaveGameID" not in properties:
+            continue
+        guid = owner.value(properties, "SaveGameID")
+        component = component_props = None
+        if "Item" in properties:
+            blueprint, class_name = owner.value(properties, "Item").rsplit(".", 1)
+            if blueprint in paths:
+                item, default = library.resolve(owner, blueprint + ".Default__" + class_name)
+                item_props = item.properties(default)
+                field = next((name for name in ("UpgradableItem", "Upgradable") if name in item_props), None)
+                if field:  # Weapons and tools name the component UpgradableItem, armor Upgradable.
+                    component, component_props = library.follow(item, item_props, field)
+        if package in prices:
+            name, level = prices[package]
+            gear[guid] = {"name": name, "dwarf": dwarf, "kind": kind, "level": level, "buyable": kind != "tool"}
+        elif component_props and "ItemData" in component_props:
+            data, data_props = library.follow(component, component_props, "ItemData")
+            gear[guid] = {"name": text_value(data, data_props["Name"], english), "dwarf": dwarf,
+                          "kind": kind, "level": 0, "buyable": False}
+        if not component_props or "UpgradeTiers" not in component_props or guid not in gear:
+            continue
+        for tier, entry in enumerate(component.struct_list(component_props, "UpgradeTiers"), 1):
+            for reference in component.object_list(entry, "Upgrades"):
+                if isinstance(reference, str) and reference.split(".")[0] not in library.paths:
+                    continue  # The cooked game drops references to packages it does not ship.
+                upgrade, upgrade_export = library.resolve(component, reference)
+                upgrade_props = upgrade.properties(upgrade_export)
+                upgrades[upgrade.value(upgrade_props, "SaveGameID")] = {
+                    "name": text_value(upgrade, upgrade_props["Name"], english), "item": guid, "tier": tier}
+    kinds = list(dict.fromkeys(INVENTORY_KINDS.values()))
+    gear = dict(sorted(gear.items(), key=lambda e: (e[1]["dwarf"], kinds.index(e[1]["kind"]), e[1]["level"], e[1]["name"])))
+    return gear, dict(sorted(upgrades.items(), key=lambda e: (e[1]["item"], e[1]["tier"], e[1]["name"], e[0])))
+
+
+def read_mission_stats(paths, library, english):
+    stats = {}
+    for _, owner, _, properties in exports_of(paths, library, "MS_", "/KPI/MissionStats/", {"MissionStat"}):
+        if "Title" not in properties:
+            continue
+        category = ""
+        if "Category" in properties:
+            target, target_props = library.follow(owner, properties, "Category")
+            if "Title" in target_props:
+                category = text_value(target, target_props["Title"], english)
+        stats[owner.value(properties, "SaveGameID")] = {
+            "name": text_value(owner, properties["Title"], english), "category": category}
+    return dict(sorted(stats.items(), key=lambda e: (e[1]["category"], e[1]["name"], e[0])))
+
+
 def build_catalog(inputs, previous, previous_weapon_keys=None):
     paths, loc_paths = collect_paths(inputs)
     english = read_locres(loc_paths["en"])
@@ -357,12 +580,20 @@ def build_catalog(inputs, previous, previous_weapon_keys=None):
     }
     if missing:
         raise ValueError(f"Existing schematics missing from extracted resources: {sorted(missing)}")
+    seasons = read_seasons(paths, library, english)
+    weapons = read_weapons(paths, library, english, weapon_keys)
+    vanity, poses, pickaxe = read_cosmetics(paths, library, english, seasons)
+    gear, upgrades = read_equipment(paths, library, english)
     return {
         "source": {"format": "DRG UE4.27 cooked assets / Game.locres",
                    "localization_sha256": {"en": hashlib.sha256(loc_paths["en"].read_bytes()).hexdigest()}},
-        "seasons": read_seasons(paths, library, english), "items": catalog,
+        "seasons": seasons, "items": catalog,
         "item_keys": item_keys, "weapon_keys": weapon_keys,
-        "weapons": read_weapons(paths, library, english, weapon_keys),
+        "weapons": weapons,
+        "drinks": read_drinks(paths, library, english),
+        "vanity": vanity, "victory_poses": poses, "pickaxe_parts": pickaxe,
+        "gear": gear, "upgrades": upgrades,
+        "mission_stats": read_mission_stats(paths, library, english),
     }
 
 

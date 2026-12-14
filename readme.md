@@ -2,9 +2,9 @@
 
 **[Open Deep Rock Galactic Save Lab](https://francy02.github.io/deep-rock-galactic-save-lab/)**
 
-Deep Rock Galactic Save Lab is a free browser save editor for Deep Rock Galactic Steam saves through **Season 07: Contingency Protocol**. Open a `.sav` file to edit credits, minerals, class progression, the Performance Pass, weapon maintenance, the Jetty Boots leaderboard, and overclocks, which you can also forge directly. Review the changes before downloading an edited copy. The save is processed on your device.
+Deep Rock Galactic Save Lab is a free browser save editor for Deep Rock Galactic Steam saves through **Season 07: Contingency Protocol**. Open a `.sav` file to edit credits, minerals, class progression, the Performance Pass, weapon maintenance, the Jetty Boots leaderboard, and overclocks, which you can also forge directly. You can also unlock cosmetics, victory poses, pickaxe parts and Abyss Bar drinks, buy weapons, grenades and upgrades, and edit game statistics. Paid DLC items are never offered. Review the changes before downloading an edited copy. The save is processed on your device.
 
-The editor follows your browser language and offers a manual language menu. It supports English, Italian, German, French, Spanish, and Brazilian Portuguese. Overclock and cosmetic names come from the English game catalog.
+The editor follows your browser language and offers a manual language menu. It supports English, Italian, German, French, Spanish, and Brazilian Portuguese. Item, cosmetic and statistic names come from the English game catalog.
 
 - [Italiano](https://francy02.github.io/deep-rock-galactic-save-lab/it/)
 - [Deutsch](https://francy02.github.io/deep-rock-galactic-save-lab/de/)
@@ -34,4 +34,4 @@ Save Lab is an independent project. The source is available under [GPL-3.0](LICE
 
 The [official Deep Rock Galactic site](https://www.deeprockgalactic.com/) inspired the palette and type. [Raleway](web/raleway-OFL.txt), [Abel](web/abel-OFL.txt) and [Barlow Condensed](web/barlow-condensed-OFL.txt), which stands in for the site's licensed Rift Soft headings, are available under the SIL Open Font License.
 
-The resource, class, promotion and forge images in [web/img](web/img) are Deep Rock Galactic artwork © Ghost Ship Games, resized from the assets of [MrMarble's DRG Editor](https://github.com/MrMarble/drg-editor). Save Lab is not affiliated with Ghost Ship Games. The pickaxe and save icons were drawn for this project. The [GitHub icon](https://fontawesome.com/icons/github?f=brands&s=solid), also used by MrMarble's editor, is from Font Awesome Free by Fonticons, Inc. under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The resource, class, promotion, forge, equipment and statistics images in [web/img](web/img) are Deep Rock Galactic artwork © Ghost Ship Games, resized from the assets of [MrMarble's DRG Editor](https://github.com/MrMarble/drg-editor). Save Lab is not affiliated with Ghost Ship Games. The pickaxe and save icons were drawn for this project. The [GitHub icon](https://fontawesome.com/icons/github?f=brands&s=solid), also used by MrMarble's editor, is from Font Awesome Free by Fonticons, Inc. under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

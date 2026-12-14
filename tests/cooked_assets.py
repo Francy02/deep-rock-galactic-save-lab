@@ -61,6 +61,11 @@ def write_asset(root, package, exports):
                 payload = struct.pack("<ii", 0, len(value))
                 for resource, amount in value.items():
                     payload += struct.pack("<ii", reference(resource), amount)
+            elif kind == "IntProperty":
+                payload = struct.pack("<i", value)
+            elif kind == "ArrayProperty":
+                metadata = fname("ObjectProperty")
+                payload = struct.pack("<i", len(value)) + b"".join(struct.pack("<i", reference(v)) for v in value)
             elif kind == "TextProperty":
                 payload = struct.pack("<iB", 0, 0) + b"".join(fstring(part) for part in value)
             else:

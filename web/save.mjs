@@ -1,4 +1,6 @@
 // Deep Rock Galactic GVAS layout. All offsets are validated before writes.
+import { GvasError, child, guidHex, parseGvas, readGuids, writeGuids, writeGvas } from "./gvas.mjs";
+
 const encoder = new TextEncoder();
 export const MAX_INT = 0x7fffffff;
 export const MAX_FILE_BYTES = 64 * 1024 * 1024;
@@ -226,6 +228,73 @@ function findJettyScores(data, view) {
   return result;
 }
 
+// Lists of unlocked IDs. Each is null when the save does not contain it.
+const UNLOCK_PATHS = {
+  drinks: ["Drinks", "UnlockedDrinks"], pickaxe: ["UnlockedPickaxeParts"],
+  unlockedItems: ["UnlockedItems"], ownedItems: ["OwnedItems"], upgrades: ["PurchasedItemUpgrades"],
+};
+const SECONDS_PER_HOUR = 3600;
+export const MAX_HOURS = 100_000;
+
+function characterSaves(tree, format) {
+  const byId = new Map();
+  for (const element of child(tree.properties, "CharacterSaves")?.value?.elements ?? []) {
+    const id = element.properties && (child(element.properties, "SavegameID") ?? child(element.properties, "SaveGameID"));
+    if (id?.value?.raw?.length === 16) byId.set(guidHex(id.value.raw), element.properties);
+  }
+  return Object.fromEntries(Object.entries(format.dwarves).map(([dwarf, id]) => [dwarf, byId.get(id) ?? null]));
+}
+
+function unlockProperties(tree, format) {
+  const result = Object.fromEntries(Object.entries(UNLOCK_PATHS).map(([key, path]) => [key, child(tree.properties, ...path)]));
+  result.vanity = {};
+  result.poses = {};
+  for (const [dwarf, properties] of Object.entries(characterSaves(tree, format))) {
+    result.vanity[dwarf] = properties && child(properties, "Vanity", "UnLockedVanityItemIDs");
+    result.poses[dwarf] = properties && child(properties, "VictoryPose", "UnlockedVictoryPoses");
+  }
+  return result;
+}
+
+function readUnlocks(tree, format) {
+  const properties = unlockProperties(tree, format);
+  const result = {};
+  for (const [key, value] of Object.entries(properties)) {
+    result[key] = key === "vanity" || key === "poses"
+      ? Object.fromEntries(Object.entries(value).map(([dwarf, property]) => [dwarf, property ? readGuids(property) : null]))
+      : value ? readGuids(value) : null;
+  }
+  return result;
+}
+
+// Mission statistics already recorded in the save; new counters are never created.
+function findStats(tree, format) {
+  const classes = new Map(Object.entries(format.dwarves).map(([dwarf, id]) => [id, dwarf]));
+  const counters = [];
+  for (const element of child(tree.properties, "MissionStatsSave", "Counters")?.value?.elements ?? []) {
+    const dwarf = element.properties && classes.get(guidHex(child(element.properties, "PlayerClassID")?.value?.raw ?? []));
+    const stat = element.properties && child(element.properties, "MissionStatID")?.value?.raw;
+    const value = element.properties && child(element.properties, "Value");
+    if (dwarf && stat?.length === 16 && value?.type === "FloatProperty" && value.value.raw?.length === 4) {
+      counters.push({ dwarf, id: guidHex(stat), offset: value.offset });
+    }
+  }
+  const scalar = (name, type) => {
+    const property = child(tree.properties, name);
+    return property?.type === type && property.value.raw?.length === 4 ? property.offset : null;
+  };
+  return { counters, games: scalar("NumberOfGamesPlayed", "IntProperty"), time: scalar("TotalPlayTimeSeconds", "FloatProperty") };
+}
+
+function parseTree(data) {
+  try {
+    return parseGvas(data);
+  } catch (error) {
+    if (error instanceof GvasError) return null;
+    throw error;
+  }
+}
+
 export function readSave(data, format, catalog) {
   if (data.length > MAX_FILE_BYTES) throw new SaveError("errorLimit");
   if (find(data, encoder.encode("GVAS"), 0, 4) !== 0) throw new SaveError("errorInvalidFile");
@@ -235,7 +304,8 @@ export function readSave(data, format, catalog) {
   function add(key, offset, type = "int") {
     if (offset !== null) fields.set(key, { offset, type });
     const value = offset === null ? 0 : type === "float"
-      ? Math.trunc(view.getFloat32(offset, true)) : view.getInt32(offset, true);
+      ? Math.trunc(view.getFloat32(offset, true)) : type === "hours"
+        ? Math.floor(view.getFloat32(offset, true) / SECONDS_PER_HOUR) : view.getInt32(offset, true);
     if (!Number.isFinite(value) || value < 0) throw new SaveError("errorBadValue", { field: key });
     values[key] = value;
   }
@@ -264,7 +334,23 @@ export function readSave(data, format, catalog) {
   const jetty = findJettyScores(data, view);
   jetty.forEach((entry, index) => add(`jetty:${index}`, entry.offset));
   const forge = forgeFields(data, view);
-  return { data, fields, values, seasons, forge, weapons: findWeapons(data, view),
+  const tree = parseTree(data);
+  const stats = [];
+  if (tree) {
+    const found = findStats(tree, format);
+    if (found.games !== null) add("stats:games", found.games);
+    if (found.time !== null && view.getFloat32(found.time, true) >= 0) add("stats:hours", found.time, "hours");
+    for (const counter of found.counters) {
+      const value = view.getFloat32(counter.offset, true);
+      if (!Number.isFinite(value) || value < 0 || value > MAX_INT) continue;
+      const key = `stat:${counter.dwarf}:${counter.id}`;
+      if (fields.has(key)) continue;
+      add(key, counter.offset, "float");
+      stats.push({ key, dwarf: counter.dwarf, id: counter.id });
+    }
+  }
+  return { data, fields, values, seasons, forge, weapons: findWeapons(data, view), stats,
+    unlocks: tree ? readUnlocks(tree, format) : null,
     jetty: jetty.map(({ name }) => name), owned: forge?.owned ?? [], forged: forge?.forged ?? [] };
 }
 
@@ -282,6 +368,11 @@ export function writeSave(save, edits, format, catalog) {
     } else if (field.type === "float") {
       if (Math.fround(value) !== value) throw new SaveError("errorFloat", { field: key });
       view.setFloat32(field.offset, value, true);
+    } else if (field.type === "hours") {
+      if (value > MAX_HOURS) throw new SaveError("errorRange", { field: key });
+      // Keep the minutes already played so the hour count reads back exactly.
+      const minutes = Math.min(view.getFloat32(field.offset, true) % SECONDS_PER_HOUR, SECONDS_PER_HOUR / 2);
+      view.setFloat32(field.offset, value * SECONDS_PER_HOUR + minutes, true);
     } else {
       view.setInt32(field.offset, value, true);
       if (field.type === "promotion") {
@@ -328,13 +419,73 @@ export function writeSave(save, edits, format, catalog) {
     if (position < 0) throw new SaveError("errorNoPerks");
     output = bytes(output.subarray(0, position), intTag("PerkPoints"), uint(insertPerks), output.subarray(position));
   }
+  const unlocked = edits.unlocks && planUnlocks(save, edits.unlocks, catalog);
+  if (unlocked) {
+    const tree = parseTree(output);
+    if (!tree) throw new SaveError("errorUnlock");
+    const properties = unlockProperties(tree, format);
+    for (const [key, ids] of Object.entries(unlocked)) {
+      const [section, dwarf] = key.split(":");
+      const property = dwarf ? properties[section][dwarf] : properties[section];
+      if (!property || !writeGuids(property, ids)) throw new SaveError("errorUnlock");
+    }
+    output = writeGvas(tree);
+  }
   const checked = readSave(output, format, catalog);
+  if (unlocked && Object.entries(unlocked).some(([key, ids]) => {
+    const [section, dwarf] = key.split(":");
+    const result = dwarf ? checked.unlocks?.[section]?.[dwarf] : checked.unlocks?.[section];
+    return result?.join(",") !== ids.join(",");
+  })) {
+    throw new SaveError("errorVerify");
+  }
   if (Object.entries(edits.values).some(([key, value]) => checked.values[key] !== value) ||
       checked.owned.join(",") !== edits.owned.join(",") || checked.forged.join(",") !== forged.join(",") ||
       [...weaponXp].some(([index, xp]) => checked.weapons[index]?.xp !== xp || !checked.weapons[index].levelup)) {
     throw new SaveError("errorVerify");
   }
   return output;
+}
+
+// Turn requested unlocks into final ID lists. Unlocks only add catalog IDs; nothing is removed.
+function planUnlocks(save, requested, catalog) {
+  const plan = {};
+  const current = (key) => {
+    const [section, dwarf] = key.split(":");
+    const ids = dwarf ? save.unlocks?.[section]?.[dwarf] : save.unlocks?.[section];
+    if (!ids) throw new SaveError("errorUnlock");
+    return ids;
+  };
+  const add = (key, id) => {
+    plan[key] ??= [...current(key)];
+    if (!plan[key].includes(id)) plan[key].push(id);
+  };
+  const known = (section, id) => {
+    if (!Object.hasOwn(catalog[section] ?? {}, id)) throw new SaveError("errorUnlock");
+    return catalog[section][id];
+  };
+  for (const id of requested.drinks ?? []) { known("drinks", id); add("drinks", id); }
+  for (const id of requested.pickaxe ?? []) { known("pickaxe_parts", id); add("pickaxe", id); }
+  for (const id of requested.upgrades ?? []) { known("upgrades", id); add("upgrades", id); }
+  for (const id of requested.gear ?? []) {
+    const item = known("gear", id);
+    if (!item.buyable) throw new SaveError("errorUnlock");
+    if (item.kind === "weapon") add("unlockedItems", id);
+    add("ownedItems", id);
+  }
+  for (const [section, catalogSection] of [["vanity", "vanity"], ["poses", "victory_poses"]]) {
+    for (const [dwarf, ids] of Object.entries(requested[section] ?? {})) {
+      for (const id of ids) {
+        const entry = known(catalogSection, id);
+        if (entry.dwarves && !entry.dwarves.includes(dwarf)) throw new SaveError("errorUnlock");
+        add(`${section}:${dwarf}`, id);
+      }
+    }
+  }
+  for (const key of Object.keys(plan)) {
+    if (plan[key].length === current(key).length) delete plan[key];
+  }
+  return Object.keys(plan).length ? plan : null;
 }
 
 export function splitXp(xp, table) {
