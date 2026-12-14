@@ -28,10 +28,12 @@ const categories = {
   "Cosmetic - Moustache": "catMoustaches", "Cosmetic - Sideburns": "catSideburns", Unknown: "catUnknown",
 };
 const statusNames = { available: "unacquired", owned: "unforged", forged: "forged" };
-const headings = {
-  resources: "resourceDescription", progress: "progressDescription", forge: "forgeDescription",
-  collection: "collectionDescription", armory: "armoryDescription", stats: "statsDescription",
+const pages = {
+  resources: { title: "resources", description: "resourceDescription", render: renderResources },
+  profile: { title: "profile", description: "profileDescription", render: renderProfile },
+  rig: { title: "spaceRig", description: "spaceRigDescription", render: renderRig },
 };
+const dwarfTabs = { weapons: "tabWeapons", equipment: "tabEquipment", look: "tabLook", stats: "stats" };
 const vanityTypes = {
   armor: "typeArmor", paint: "typePaint", headwear: "typeHeadwear", beard: "typeBeard",
   moustache: "typeMoustache", sideburns: "typeSideburns", eyebrows: "typeEyebrows",
@@ -41,14 +43,11 @@ const pickaxeSlots = {
   blade: "slotBlade", bladeBack: "slotBladeBack", bladeSpecial: "slotBladeSpecial", head: "slotHead",
   shaft: "slotShaft", handle: "slotHandle", pommel: "slotPommel", paint: "slotPaint",
 };
-const gearKinds = { weapon: "kindWeapon", grenade: "kindGrenade", tool: "kindTool" };
 const classes = ["Driller", "Engineer", "Gunner", "Scout"];
-const pageSize = 12;
 
 let format, catalog, items;
 let session = null;
 let openRequest = 0;
-const filters = { search: "", category: "", dwarf: "", status: "", index: 0 };
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -180,7 +179,7 @@ function updateSummary() {
   const current = editSignature();
   const exported = Boolean(changes.length && current === session.exported);
   $("#save-status").textContent = t(exported ? "exported" : changes.length ? "changesPending" : "loaded");
-  $("#change-count").textContent = changes.length;
+  $("#change-summary").textContent = changes.length ? t("changeCount", { count: numbers.format(changes.length) }) : t("noChanges");
   $("#review").disabled = !changes.length;
   return { changes, exported };
 }
@@ -232,16 +231,7 @@ function selectField(label, pairs, selected, callback) {
   return select;
 }
 
-function renderResources() {
-  return el("div", { class: "cards" }, ...Object.entries(groups).map(([title, keys]) => (
-    iconCard(groupIcons[title], t(title), el("div", { class: "fields" }, ...keys.map((key) => (
-      el("label", { class: "field" }, el("span", { class: "field-label" }, icon(resourceIcons[key]), labelFor(key)),
-        valueField(key))
-    ))))
-  )));
-}
-
-function dwarfCard(dwarf) {
+function dwarfCard(dwarf, ...extra) {
   const xpKey = `${dwarf}:xp`;
   const promoKey = `${dwarf}:promo`;
   const table = format.xpTable;
@@ -293,12 +283,13 @@ function dwarfCard(dwarf) {
   sync();
   const header = el("div", { class: "dwarf-header" },
     picture(dwarfImage(dwarf), 64, "portrait"),
-    el("div", {}, el("h3", {}, dwarf), total),
+    el("div", {}, el("h2", { id: "page-title" }, dwarf), total),
     el("span", { class: "level-mark", title: t("level") }, icon("level", 22), badge));
   return el("section", { class: `panel card dwarf-card dwarf-${dwarf.toLowerCase()}` }, header,
     el("div", { class: "progress-track" }, progress),
     el("div", { class: "pair" }, el("label", {}, t("level"), level), el("label", {}, t("progressXp"), levelXp)),
-    el("label", { class: "field promotion" }, el("span", { class: "field-label" }, emblem, t("promotion")), promotions));
+    el("label", { class: "field promotion" }, el("span", { class: "field-label" }, emblem, t("promotion")), promotions),
+    ...extra);
 }
 
 function seasonCard() {
@@ -347,51 +338,42 @@ function jettyCard() {
       valueField(`jetty:${index}`)))));
 }
 
-function maintenanceCard() {
-  const maxLevel = maxWeaponLevel(format);
-  const weapons = session.save.weapons.map((weapon, index) => ({ weapon, index,
-    info: catalog.weapons?.[weapon.id] ?? { name: weaponName(weapon, index), dwarf: "" } }))
-    .sort((a, b) => classes.indexOf(a.info.dwarf) - classes.indexOf(b.info.dwarf) || a.info.name.localeCompare(b.info.name, locale, { numeric: true }));
-  const open = weapons.filter(({ weapon }) => weapon.level < maxLevel);
-  if (!open.length) return card(t("weaponMaintenance"), el("p", { class: "muted" }, t("maintAbsent")));
-  const selects = [];
-  const rows = weapons.map(({ weapon, index, info }) => {
-    const levels = Array.from({ length: maxLevel - weapon.level + 1 }, (_, step) => weapon.level + step);
-    const select = selectField(`${t("targetLevel")} · ${info.name}`, levels.map((level) => (
-      [level, level === weapon.level ? t("currentLevel", { level }) : String(level)]
-    )), session.weaponTargets[index] ?? weapon.level, (value) => setTarget(index, Number(value)));
-    select.disabled = weapon.level >= maxLevel;
-    selects.push([select, index, weapon]);
-    const avatar = info.dwarf ? picture(dwarfImage(info.dwarf), 40, "avatar") : el("span", { class: "avatar" });
-    return el("div", { class: "weapon-row" }, avatar,
-      el("span", {}, el("strong", {}, info.name), el("small", {}, t("weaponLevel", {
-        level: weapon.level, max: maxLevel, xp: numbers.format(weapon.xp) }))), select);
-  });
-  function setTarget(index, target) {
-    if (target > session.save.weapons[index].level) session.weaponTargets[index] = target;
-    else delete session.weaponTargets[index];
-    updateSummary();
-  }
-  function setAll(max) {
-    for (const [select, index, weapon] of selects) {
-      if (weapon.level >= maxLevel) continue;
-      select.value = String(max ? maxLevel : weapon.level);
-      setTarget(index, Number(select.value));
-    }
-  }
-  return el("section", { class: "panel card maintenance" },
-    el("h3", { class: "with-icon" }, icon("forged", 36), t("weaponMaintenance")),
-    el("p", { class: "muted card-intro" }, t("maintDescription")),
-    el("div", { class: "weapon-list" }, ...rows),
-    el("div", { class: "forge-tools" }, action(t("maxMaintenance"), () => setAll(true)),
-      action(t("resetMaintenance"), () => setAll(false))));
+function generalStatsCard() {
+  const general = ["stats:games", "stats:hours"].filter((key) => session.save.fields.has(key));
+  return iconCard("stats", t("generalStats"), general.length
+    ? el("div", { class: "fields" }, ...general.map((key) => el("label", { class: "field" },
+      el("span", { class: "field-label" }, labelFor(key)), valueField(key, key === "stats:hours" ? MAX_HOURS : MAX_INT))))
+    : el("p", { class: "muted" }, t("statsAbsent")));
 }
 
-function renderProgress() {
+function materialsCard() {
+  const materials = action(t("addMaterials"), () => addMaterials(materials));
+  materials.disabled = !session.owned.length;
+  return iconCard("forged", t("forgeMaterials"), el("p", { class: "muted card-intro" }, t("forgeMaterialsIntro")), materials);
+}
+
+function unknownSchematicsCard() {
+  const unknown = [...new Set(session.owned)].filter((id) => !items.has(id)).map((id) => ({ id, name: id }));
+  if (!unknown.length) return "";
+  return card(t("unknownSchematics"), schematicList(unknown).body);
+}
+
+function renderResources() {
   return el("div", { class: "stack" },
-    el("div", { class: "cards" }, ...classes.map(dwarfCard)),
-    el("div", { class: "cards" }, seasonCard(), jettyCard()),
-    maintenanceCard());
+    el("div", { class: "cards" }, ...Object.entries(groups).map(([title, keys]) => (
+      iconCard(groupIcons[title], t(title), el("div", { class: "fields" }, ...keys.map((key) => (
+        el("label", { class: "field" }, el("span", { class: "field-label" }, icon(resourceIcons[key]), labelFor(key)),
+          valueField(key))
+      ))))
+    )), materialsCard()));
+}
+
+function renderProfile() {
+  return el("div", { class: "stack" }, el("div", { class: "cards" }, seasonCard(), generalStatsCard()), unknownSchematicsCard());
+}
+
+function renderRig() {
+  return el("div", { class: "stack" }, drinksCard(), el("div", { class: "cards" }, pickaxeCard(), jettyCard()));
 }
 
 // A checklist of unlockable IDs: what the save already has stays checked and locked.
@@ -412,7 +394,7 @@ function unlockChecklist(entries, original, added, describe, onChange) {
   }));
 }
 
-function unlockGroup(title, entries, original, added, describe, buy = false) {
+function unlockGroup(title, entries, original, added, describe, buy = false, open = false) {
   const total = entries.length;
   const counter = el("span", { class: "muted" });
   const update = () => {
@@ -427,8 +409,8 @@ function unlockGroup(title, entries, original, added, describe, buy = false) {
     changed();
   });
   update();
-  return el("details", { class: "unlock-group" },
-    el("summary", {}, el("strong", {}, title), counter), el("div", { class: "unlock-tools" }, all), list);
+  return el("details", { class: "unlock-group", open }, el("summary", {}, el("strong", {}, title), counter),
+    el("div", { class: "unlock-tools" }, all), list);
 }
 
 function grouped(entries, key) {
@@ -445,21 +427,13 @@ function absentCard(iconName, title) {
   return iconCard(iconName, title, el("p", { class: "muted" }, t("unlockAbsent")));
 }
 
-function dwarfPicker(onChange) {
-  return el("label", { class: "dwarf-picker" }, t("dwarfClass"),
-    selectField(t("dwarfClass"), classes.map((name) => [name, name]), session.dwarf, (value) => {
-      session.dwarf = value;
-      onChange();
-    }));
-}
-
 function drinksCard() {
   const original = new Set(session.save.unlocks?.drinks ?? []);
   if (!session.save.unlocks?.drinks) return absentCard("barley", t("drinks"));
   const entries = Object.entries(catalog.drinks ?? {});
   return iconCard("barley", t("drinks"), el("p", { class: "muted card-intro" }, t("drinksIntro")),
     unlockGroup(t("drinks"), entries, original, session.unlocks.drinks,
-      (info) => info.rank ? t("requiredRank", { rank: info.rank }) : ""));
+      (info) => info.rank ? t("requiredRank", { rank: info.rank }) : "", false, true));
 }
 
 function pickaxeCard() {
@@ -470,96 +444,6 @@ function pickaxeCard() {
     ...Object.keys(pickaxeSlots).filter((slot) => groups.has(slot)).map((slot) => (
       unlockGroup(t(pickaxeSlots[slot]), groups.get(slot), original, session.unlocks.pickaxe)
     )));
-}
-
-function cosmeticsCard() {
-  const body = el("div", { class: "stack" });
-  function render() {
-    const dwarf = session.dwarf;
-    const vanity = session.save.unlocks?.vanity?.[dwarf];
-    const poses = session.save.unlocks?.poses?.[dwarf];
-    const parts = [];
-    if (vanity) {
-      const original = new Set(vanity);
-      const groups = grouped(Object.entries(catalog.vanity ?? {}).filter(([, info]) => info.dwarves.includes(dwarf)), "type");
-      parts.push(...Object.keys(vanityTypes).filter((type) => groups.has(type)).map((type) => (
-        unlockGroup(t(vanityTypes[type]), groups.get(type), original, session.unlocks.vanity[dwarf])
-      )));
-    }
-    if (poses) {
-      parts.push(unlockGroup(t("victoryPoses"), Object.entries(catalog.victory_poses ?? {}), new Set(poses),
-        session.unlocks.poses[dwarf]));
-    }
-    body.replaceChildren(...(parts.length ? parts : [el("p", { class: "muted" }, t("unlockAbsent"))]));
-  }
-  render();
-  return el("section", { class: "panel card" },
-    el("div", { class: "card-heading" }, el("h3", { class: "with-icon" }, picture(dwarfImage(session.dwarf), 36, "avatar"), t("cosmetics")),
-      dwarfPicker(() => renderPage())),
-    el("p", { class: "muted card-intro" }, t("cosmeticsIntro")), body);
-}
-
-function renderCollection() {
-  return el("div", { class: "stack" }, cosmeticsCard(), el("div", { class: "cards" }, drinksCard(), pickaxeCard()));
-}
-
-function gearCard() {
-  const unlocks = session.save.unlocks;
-  if (!unlocks?.ownedItems) return absentCard("gear", t("gearTitle"));
-  const owned = new Set(unlocks.ownedItems);
-  const entries = Object.entries(catalog.gear ?? {}).filter(([, info]) => info.buyable && info.dwarf === session.dwarf);
-  const groups = grouped(entries, "kind");
-  return iconCard("gear", t("gearTitle"), el("p", { class: "muted card-intro" }, t("gearIntro")),
-    ...Object.keys(gearKinds).filter((kind) => groups.has(kind)).map((kind) => (
-      unlockGroup(t(gearKinds[kind]), groups.get(kind), owned, session.unlocks.gear,
-        (info) => info.level ? t("requiredLevel", { level: info.level }) : "", true)
-    )));
-}
-
-function upgradesCard() {
-  const purchased = session.save.unlocks?.upgrades;
-  if (!purchased) return absentCard("upgrade", t("upgradesTitle"));
-  const original = new Set(purchased);
-  const byItem = grouped(Object.entries(catalog.upgrades ?? {}), "item");
-  const items = Object.entries(catalog.gear ?? {}).filter(([id, info]) => info.dwarf === session.dwarf && byItem.has(id));
-  const all = action(t("buyAllUpgrades"), () => {
-    for (const [id] of items) for (const [upgrade] of byItem.get(id)) if (!original.has(upgrade)) session.unlocks.upgrades.add(upgrade);
-    updateSummary();
-    renderPage();
-    announce(t("buyAllUpgrades"));
-  });
-  return iconCard("upgrade", t("upgradesTitle"), el("p", { class: "muted card-intro" }, t("upgradesIntro")),
-    el("div", { class: "unlock-tools" }, all),
-    ...items.map(([id, info]) => unlockGroup(info.name, byItem.get(id), original, session.unlocks.upgrades,
-      (upgrade) => t("tierLabel", { tier: upgrade.tier }), true)));
-}
-
-function renderArmory() {
-  return el("div", { class: "stack" },
-    el("div", { class: "page-tools" }, dwarfPicker(() => renderPage())),
-    el("div", { class: "cards" }, gearCard(), upgradesCard()));
-}
-
-function renderStats() {
-  const general = ["stats:games", "stats:hours"].filter((key) => session.save.fields.has(key));
-  const generalCard = iconCard("stats", t("generalStats"), general.length
-    ? el("div", { class: "fields" }, ...general.map((key) => el("label", { class: "field" },
-      el("span", { class: "field-label" }, labelFor(key)), valueField(key, key === "stats:hours" ? MAX_HOURS : MAX_INT))))
-    : el("p", { class: "muted" }, t("statsAbsent")));
-  const stats = session.save.stats.filter((stat) => stat.dwarf === session.dwarf)
-    .map((stat) => ({ ...stat, info: catalog.mission_stats?.[stat.id] ?? { name: t("unknownStat"), category: "" } }))
-    .sort((a, b) => a.info.category.localeCompare(b.info.category, locale) || a.info.name.localeCompare(b.info.name, locale));
-  const categories = grouped(stats.map((stat) => [stat.key, stat.info]), "category");
-  const missionCard = el("section", { class: "panel card" },
-    el("div", { class: "card-heading" }, el("h3", { class: "with-icon" }, picture(dwarfImage(session.dwarf), 36, "avatar"), t("missionStats")),
-      dwarfPicker(() => renderPage())),
-    el("p", { class: "muted card-intro" }, t("statsIntro")),
-    ...(stats.length ? [...categories].map(([category, entries]) => el("div", { class: "stat-group" },
-      el("h4", {}, category || t("otherStats")),
-      el("div", { class: "fields stat-fields" }, ...entries.map(([key, info]) => el("label", { class: "field" },
-        el("span", { class: "field-label" }, info.name), valueField(key))))))
-      : [el("p", { class: "muted" }, t("statsAbsent"))]));
-  return el("div", { class: "stack" }, generalCard, missionCard);
 }
 
 function addMaterials(button) {
@@ -601,77 +485,30 @@ function unforgeSchematic(id) {
   session.forgedFrom.delete(id);
 }
 
-function renderForge() {
-  const list = el("div", { id: "forge-results" });
-  const count = el("span", { class: "muted", role: "status" });
-  const toolbar = el("div", { class: "forge-tools" });
-  const controls = el("div", { class: "forge-filters" });
-  const search = el("input", { type: "search", placeholder: t("searchExample"), "aria-label": t("searchSchematics") });
-  search.value = filters.search;
-  const selectOptions = [
-    [t("category"), "category", Object.entries(categories).map(([key, label]) => [key, t(label)])],
-    [t("dwarfClass"), "dwarf", classes.map((name) => [name, name])],
-    [t("status"), "status", Object.entries(statusNames).map(([key, label]) => [key, t(label)])],
-  ];
-  controls.append(el("label", {}, t("search"), search), ...selectOptions.map(([label, key, options]) =>
-    el("label", {}, label, selectField(label, [["", t("all")], ...options], filters[key], (value) => {
-      filters[key] = value;
-      filters.index = 0;
-      renderList();
-    })),
-  ));
-  search.addEventListener("input", () => {
-    filters.search = search.value;
-    filters.index = 0;
-    renderList();
-  });
-  const materials = action(t("addMaterials"), () => addMaterials(materials));
-  const forgeOwned = action(t("forgeOwned"), () => {
-    const ids = [...new Set(session.owned)].filter(isOverclock);
-    ids.forEach(forgeSchematic);
-    updateSummary();
-    renderList();
-    announce(t("forgeOwnedDone", { count: numbers.format(ids.length) }));
-  });
-  toolbar.append(materials, forgeOwned, el("p", { class: "muted forge-hint" }, t("forgeHint")));
-  const pager = el("div", { class: "pager" }, count);
-  const previous = action(t("prev"), () => { filters.index--; renderList(); });
-  const next = action(t("next"), () => { filters.index++; renderList(); });
-  pager.append(previous, next);
+// Forge schematics with their state and the actions the save allows; redraws only its own rows.
+function schematicList(list, onChange) {
   const forgeAvailable = session.save.forge?.editable;
-  function renderList(focusId = null) {
+  const body = el("div", { class: "schematic-list" });
+  function render(focusId = null) {
     const forged = new Set(session.forged);
     const owned = new Set(session.owned);
-    const unknown = session.owned.filter((id) => !items.has(id)).map((id) => (
-      { id, name: id, category: "Unknown", dwarf: "", weapon: "" }
-    ));
-    const terms = filters.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const results = [...items.values(), ...unknown].filter((item) => {
-      const status = forged.has(item.id) ? "forged" : owned.has(item.id) ? "owned" : "available";
-      const haystack = `${item.name} ${item.weapon ?? ""} ${item.dwarf}`.toLowerCase();
-      return (!filters.status || filters.status === status) && (!filters.category || filters.category === item.category)
-        && (!filters.dwarf || filters.dwarf === item.dwarf) && terms.every((term) => haystack.includes(term));
-    }).map((item) => ({ ...item, status: forged.has(item.id) ? "forged" : owned.has(item.id) ? "owned" : "available" }));
-    const last = Math.max(0, Math.ceil(results.length / pageSize) - 1);
-    filters.index = Math.min(last, filters.index);
-    const start = filters.index * pageSize;
-    const slices = results.slice(start, start + pageSize);
-    list.replaceChildren(...slices.map((item) => {
-      const detail = [item.weapon || t(categories[item.category]), item.dwarf].filter(Boolean).join(" · ");
+    body.replaceChildren(...list.map((item) => {
+      const state = forged.has(item.id) ? "forged" : owned.has(item.id) ? "owned" : "available";
       const change = (callback, message) => () => {
         callback();
         updateSummary();
-        renderList(item.id);
+        render(item.id);
+        onChange?.();
         announce(t(message, { name: item.name }));
       };
       const buttons = [];
-      if (item.status === "forged") {
+      if (state === "forged") {
         if (session.forgedFrom.has(item.id)) {
           buttons.push(action(t("unforge"), change(() => unforgeSchematic(item.id), "unforgeItem"),
             { disabled: !forgeAvailable, "data-id": item.id, "aria-label": t("unforgeItem", { name: item.name }) }));
         }
       } else {
-        const remove = item.status === "owned";
+        const remove = state === "owned";
         buttons.push(action(t(remove ? "remove" : "add"), change(() => {
           if (remove) session.owned = session.owned.filter((id) => id !== item.id);
           else session.owned.push(item.id);
@@ -682,52 +519,240 @@ function renderForge() {
             { disabled: !forgeAvailable, "aria-label": t("forgeItem", { name: item.name }) }));
         }
       }
-      const avatar = item.dwarf ? picture(dwarfImage(item.dwarf), 40, "avatar") : el("span", { class: "avatar" });
-      const status = el("span", { class: `status ${item.status}` }, t(statusNames[item.status]));
-      if (item.status === "forged") status.prepend(icon("forged", 18));
-      return el("div", { class: "forge-row" }, avatar,
-        el("span", {}, el("strong", {}, item.name), el("small", {}, detail)), status,
+      const status = el("span", { class: `status ${state}` }, t(statusNames[state]));
+      if (state === "forged") status.prepend(icon("forged", 18));
+      return el("div", { class: "schematic-row" }, el("strong", {}, item.name), status,
         el("span", { class: "row-actions" }, ...buttons));
     }));
-    if (!results.length) list.append(el("p", { class: "muted" }, t("noMatches")));
-    count.textContent = results.length ? t("resultCount", {
-      first: numbers.format(start + 1), last: numbers.format(start + slices.length), total: numbers.format(results.length),
-    }) : "";
-    previous.disabled = filters.index === 0;
-    next.disabled = filters.index === last;
-    materials.disabled = !session.owned.length;
-    forgeOwned.disabled = !forgeAvailable || !session.owned.some(isOverclock);
-    materials.textContent = t("addMaterials");
-    if (focusId) (list.querySelector(`[data-id="${focusId}"]`) ?? search).focus();
+    if (focusId) body.querySelector(`[data-id="${focusId}"]`)?.focus();
   }
-  renderList();
-  return card(t("catalog"), controls,
-    forgeAvailable ? "" : el("p", { class: "notice" }, t("forgeRequired")),
-    list, pager, toolbar);
+  render();
+  return { body, render };
+}
+
+function schematicGroup(title, list, open = false) {
+  const counter = el("span", { class: "muted" });
+  const update = () => {
+    const forged = new Set(session.forged);
+    counter.textContent = t("forgedCount", {
+      count: numbers.format(list.filter((item) => forged.has(item.id)).length), total: numbers.format(list.length) });
+  };
+  const { body } = schematicList(list, update);
+  update();
+  return el("details", { class: "unlock-group", open }, el("summary", {}, el("strong", {}, title), counter), body);
+}
+
+function forgeNotice() {
+  return session.save.forge?.editable ? "" : el("p", { class: "notice" }, t("forgeRequired"));
+}
+
+function maintenanceRow(id) {
+  const index = session.save.weapons.findIndex((weapon) => weapon.id === id);
+  if (index < 0) return "";
+  const weapon = session.save.weapons[index];
+  const maxLevel = maxWeaponLevel(format);
+  const levels = Array.from({ length: maxLevel - weapon.level + 1 }, (_, step) => weapon.level + step);
+  const name = weaponName(weapon, index);
+  const select = selectField(`${t("targetLevel")} · ${name}`, levels.map((level) => (
+    [level, level === weapon.level ? t("currentLevel", { level }) : String(level)]
+  )), session.weaponTargets[index] ?? weapon.level, (value) => {
+    if (Number(value) > weapon.level) session.weaponTargets[index] = Number(value);
+    else delete session.weaponTargets[index];
+    updateSummary();
+  });
+  select.disabled = weapon.level >= maxLevel;
+  return el("div", { class: "weapon-maint" },
+    el("span", {}, el("strong", {}, t("maintenance")),
+      el("small", {}, t("weaponLevel", { level: weapon.level, max: maxLevel, xp: numbers.format(weapon.xp) }))),
+    select);
+}
+
+function ownership(id, info) {
+  const owned = session.save.unlocks?.ownedItems;
+  if (!owned) return "";
+  if (owned.includes(id)) return el("span", { class: "badge owned" }, t("weaponOwned"));
+  if (!info.buyable) return el("span", { class: "badge owned" }, t("weaponStarter"));
+  const box = el("input", { type: "checkbox" });
+  box.checked = session.unlocks.gear.has(id);
+  box.addEventListener("change", () => {
+    if (box.checked) session.unlocks.gear.add(id);
+    else session.unlocks.gear.delete(id);
+    updateSummary();
+  });
+  return el("label", { class: "badge buy", title: info.level ? t("requiredLevel", { level: info.level }) : null },
+    box, t("buyWeapon"));
+}
+
+function upgradeGroup(id, title = t("upgradesTitle"), open = false) {
+  const purchased = session.save.unlocks?.upgrades;
+  const entries = Object.entries(catalog.upgrades ?? {}).filter(([, upgrade]) => upgrade.item === id);
+  if (!purchased || !entries.length) return "";
+  return unlockGroup(title, entries, new Set(purchased), session.unlocks.upgrades,
+    (upgrade) => t("tierLabel", { tier: upgrade.tier }), true, open);
+}
+
+function dwarfGear(dwarf, kind) {
+  return Object.entries(catalog.gear ?? {}).filter(([, info]) => info.dwarf === dwarf && info.kind === kind)
+    .sort(([, a], [, b]) => a.name.localeCompare(b.name, locale, { numeric: true }));
+}
+
+function weaponsTab(dwarf) {
+  const overclocks = [...items.values()].filter((item) => item.category === "Weapons" && item.dwarf === dwarf);
+  return el("div", { class: "stack" }, forgeNotice(), el("p", { class: "muted tab-intro" }, t("maintDescription")),
+    ...dwarfGear(dwarf, "weapon").map(([id, info]) => {
+    const own = overclocks.filter((item) => item.weapon.toLowerCase() === info.name.toLowerCase());
+    return el("section", { class: "panel card weapon-card" },
+      el("div", { class: "weapon-head" }, el("h3", {}, info.name), ownership(id, info)),
+      maintenanceRow(id), upgradeGroup(id),
+      own.length ? schematicGroup(t("overclocks"), own) : "");
+  }));
+}
+
+function equipmentTab(dwarf) {
+  const owned = session.save.unlocks?.ownedItems;
+  const grenades = dwarfGear(dwarf, "grenade").filter(([, info]) => info.buyable);
+  const grenadeCard = owned
+    ? iconCard("gear", t("kindGrenade"), el("p", { class: "muted card-intro" }, t("grenadesIntro")),
+      unlockGroup(t("kindGrenade"), grenades, new Set(owned), session.unlocks.gear,
+        (info) => info.level ? t("requiredLevel", { level: info.level }) : "", true, true),
+      ...grenades.map(([id, info]) => upgradeGroup(id, `${t("upgradesTitle")} · ${info.name}`)))
+    : absentCard("gear", t("kindGrenade"));
+  const tools = dwarfGear(dwarf, "tool");
+  const toolsCard = session.save.unlocks?.upgrades
+    ? iconCard("upgrade", t("toolsTitle"), el("p", { class: "muted card-intro" }, t("toolsIntro")),
+      ...tools.map(([id, info]) => upgradeGroup(id, info.name)))
+    : absentCard("upgrade", t("toolsTitle"));
+  return el("div", { class: "cards" }, grenadeCard, toolsCard);
+}
+
+function cosmeticsCard(dwarf) {
+  const vanity = session.save.unlocks?.vanity?.[dwarf];
+  const poses = session.save.unlocks?.poses?.[dwarf];
+  const parts = [];
+  if (vanity) {
+    const original = new Set(vanity);
+    const groups = grouped(Object.entries(catalog.vanity ?? {}).filter(([, info]) => info.dwarves.includes(dwarf)), "type");
+    parts.push(...Object.keys(vanityTypes).filter((type) => groups.has(type)).map((type) => (
+      unlockGroup(t(vanityTypes[type]), groups.get(type), original, session.unlocks.vanity[dwarf])
+    )));
+  }
+  if (poses) {
+    parts.push(unlockGroup(t("victoryPoses"), Object.entries(catalog.victory_poses ?? {}), new Set(poses),
+      session.unlocks.poses[dwarf]));
+  }
+  return iconCard("collection", t("cosmetics"), el("p", { class: "muted card-intro" }, t("cosmeticsIntro")),
+    ...(parts.length ? parts : [el("p", { class: "muted" }, t("unlockAbsent"))]));
+}
+
+function forgeCosmeticsCard(dwarf) {
+  const groups = Object.keys(categories).filter((category) => category !== "Weapons" && category !== "Unknown")
+    .map((category) => [category, [...items.values()].filter((item) => item.category === category && item.dwarf === dwarf)])
+    .filter(([, list]) => list.length);
+  return iconCard("forged", t("forgeCosmetics"), el("p", { class: "muted card-intro" }, t("forgeCosmeticsIntro")),
+    forgeNotice(), ...groups.map(([category, list]) => schematicGroup(t(categories[category]), list)));
+}
+
+function lookTab(dwarf) {
+  return el("div", { class: "stack" }, cosmeticsCard(dwarf), forgeCosmeticsCard(dwarf));
+}
+
+function statsTab(dwarf) {
+  const stats = session.save.stats.filter((stat) => stat.dwarf === dwarf)
+    .map((stat) => ({ ...stat, info: catalog.mission_stats?.[stat.id] ?? { name: t("unknownStat"), category: "" } }))
+    .sort((a, b) => a.info.category.localeCompare(b.info.category, locale) || a.info.name.localeCompare(b.info.name, locale));
+  const categories = grouped(stats.map((stat) => [stat.key, stat.info]), "category");
+  return iconCard("stats", t("missionStats"), el("p", { class: "muted card-intro" }, t("statsIntro")),
+    ...(stats.length ? [...categories].map(([category, entries]) => el("div", { class: "stat-group" },
+      el("h4", {}, category || t("otherStats")),
+      el("div", { class: "fields stat-fields" }, ...entries.map(([key, info]) => el("label", { class: "field" },
+        el("span", { class: "field-label" }, info.name), valueField(key))))))
+      : [el("p", { class: "muted" }, t("statsAbsent"))]));
+}
+
+// One-click actions that cover the whole class; the page is redrawn to show the result.
+function quickActions(dwarf) {
+  const weapons = dwarfGear(dwarf, "weapon").map(([id]) => id);
+  const maxLevel = maxWeaponLevel(format);
+  const maintenance = action(t("maxMaintenance"), () => {
+    session.save.weapons.forEach((weapon, index) => {
+      if (weapons.includes(weapon.id) && weapon.level < maxLevel) session.weaponTargets[index] = maxLevel;
+    });
+    updateSummary();
+    renderPage();
+    announce(t("maxMaintenance"));
+  });
+  maintenance.disabled = !session.save.weapons.some((weapon) => weapons.includes(weapon.id) && weapon.level < maxLevel);
+  const gear = new Set(Object.entries(catalog.gear ?? {}).filter(([, info]) => info.dwarf === dwarf).map(([id]) => id));
+  const purchased = session.save.unlocks?.upgrades;
+  const upgrades = action(t("buyAllUpgrades"), () => {
+    const original = new Set(purchased);
+    for (const [id, upgrade] of Object.entries(catalog.upgrades ?? {})) {
+      if (gear.has(upgrade.item) && !original.has(id)) session.unlocks.upgrades.add(id);
+    }
+    updateSummary();
+    renderPage();
+    announce(t("buyAllUpgrades"));
+  });
+  upgrades.disabled = !purchased;
+  const forge = action(t("forgeOwned"), () => {
+    const ids = [...new Set(session.owned)].filter((id) => isOverclock(id) && items.get(id).dwarf === dwarf);
+    ids.forEach(forgeSchematic);
+    updateSummary();
+    renderPage();
+    announce(t("forgeOwnedDone", { count: numbers.format(ids.length) }));
+  });
+  forge.disabled = !session.save.forge?.editable
+    || !session.owned.some((id) => isOverclock(id) && items.get(id).dwarf === dwarf);
+  return el("div", { class: "quick-actions" }, el("span", { class: "muted" }, t("quickActions")), upgrades, maintenance, forge);
+}
+
+function renderDwarf(dwarf) {
+  const panels = { weapons: weaponsTab, equipment: equipmentTab, look: lookTab, stats: statsTab };
+  const tabs = el("div", { class: "subtabs", role: "tablist", "aria-label": t("dwarfSections", { name: dwarf }) },
+    ...Object.entries(dwarfTabs).map(([id, key]) => {
+      const selected = session.dwarfTab === id;
+      const tab = el("button", { type: "button", role: "tab", id: `subtab-${id}`, class: "subtab",
+        "aria-selected": String(selected), "aria-controls": "dwarf-panel", tabindex: selected ? "0" : "-1" }, t(key));
+      tab.addEventListener("click", () => {
+        session.dwarfTab = id;
+        renderPage();
+        $(`#subtab-${id}`).focus();
+      });
+      return tab;
+    }));
+  tabs.addEventListener("keydown", (event) => {
+    const ids = Object.keys(dwarfTabs);
+    const move = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (move === undefined) return;
+    event.preventDefault();
+    tabs.querySelector(`#subtab-${ids[(ids.indexOf(session.dwarfTab) + move + ids.length) % ids.length]}`).click();
+  });
+  return el("div", { class: "stack" }, dwarfCard(dwarf, quickActions(dwarf)), tabs,
+    el("div", { id: "dwarf-panel", role: "tabpanel", "aria-labelledby": `subtab-${session.dwarfTab}` },
+      panels[session.dwarfTab](dwarf)));
 }
 
 function renderPage() {
-  const title = t(session.page);
-  const description = t(headings[session.page]);
-  for (const tab of document.querySelectorAll("[data-page]")) {
-    const active = tab.dataset.page === session.page;
-    tab.setAttribute("aria-selected", String(active));
-    tab.tabIndex = active ? 0 : -1;
+  for (const button of document.querySelectorAll("[data-page]")) {
+    if (button.dataset.page === session.page) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   }
-  page.setAttribute("aria-labelledby", `tab-${session.page}`);
-  const content = { resources: renderResources, progress: renderProgress, forge: renderForge,
-    collection: renderCollection, armory: renderArmory, stats: renderStats };
+  const dwarf = classes.find((name) => session.page === `dwarf-${name.toLowerCase()}`);
+  if (dwarf) {
+    page.replaceChildren(renderDwarf(dwarf));
+    return;
+  }
+  const { title, description, render } = pages[session.page];
   page.replaceChildren(
-    el("div", { class: "page-heading" }, el("h2", {}, title), el("p", {}, description)),
-    content[session.page](),
+    el("div", { class: "page-heading" }, el("h2", { id: "page-title" }, t(title)), el("p", {}, t(description))),
+    render(),
   );
 }
 
 function start(save, name) {
-  session = { save, name, page: "resources", season: save.seasons.at(-1), weaponTargets: {}, dwarf: classes[0],
+  session = { save, name, page: "resources", dwarfTab: "weapons", season: save.seasons.at(-1), weaponTargets: {},
     edited: { ...save.values }, owned: [...save.owned], forged: [...save.forged], forgedFrom: new Map(),
     unlocks: emptyUnlocks(), exported: "" };
-  Object.assign(filters, { search: "", category: "", dwarf: "", status: "", index: 0 });
   $("#welcome").hidden = true;
   $("#workspace").hidden = false;
   $("#save-name").textContent = name;
@@ -832,19 +857,13 @@ for (const type of ["dragover", "drop"]) {
 window.addEventListener("dragleave", (event) => {
   if (!event.relatedTarget) dropZone.classList.remove("dragging");
 });
-const tabs = [...document.querySelectorAll("[data-page]")];
-tabs.forEach((tab, index) => {
-  tab.addEventListener("click", () => { session.page = tab.dataset.page; renderPage(); });
-  tab.addEventListener("keydown", (event) => {
-    const move = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-    if (move === undefined && !["Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const target = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-      : (index + move + tabs.length) % tabs.length;
-    tabs[target].click();
-    tabs[target].focus();
+for (const button of document.querySelectorAll("[data-page]")) {
+  button.addEventListener("click", () => {
+    session.page = button.dataset.page;
+    renderPage();
+    if (matchMedia("(max-width: 830px)").matches) page.scrollIntoView({ block: "start" });
   });
-});
+}
 $("#backup").addEventListener("click", () => download(session.save.data,
   `${session.name.replace(/\.sav$/i, "")}.original.sav`));
 $("#review").addEventListener("click", () => {

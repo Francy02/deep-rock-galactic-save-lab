@@ -82,19 +82,26 @@
         </div>
         <div class="file-actions">
           <button type="button" class="button subtle" id="backup" data-i18n="original">{{original}}</button>
-          <button type="button" class="button primary" id="review"><span data-i18n="review">{{review}}</span> <span id="change-count"></span></button>
         </div>
       </div>
       <div class="workspace-grid">
-        <div class="panel navigation" role="tablist" data-i18n-aria="sections" aria-label="{{sections}}" aria-orientation="vertical">
-          <button type="button" role="tab" id="tab-resources" aria-controls="editor-page" aria-selected="true" data-page="resources"><img src="{{prefix}}img/resources.webp" alt="" width="26" height="26"> <span data-i18n="resources">{{resources}}</span></button>
-          <button type="button" role="tab" id="tab-progress" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="progress"><img src="{{prefix}}img/level.webp" alt="" width="26" height="26"> <span data-i18n="progress">{{progress}}</span></button>
-          <button type="button" role="tab" id="tab-forge" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="forge"><img src="{{prefix}}img/forged.webp" alt="" width="26" height="26"> <span data-i18n="forge">{{forge}}</span></button>
-          <button type="button" role="tab" id="tab-collection" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="collection"><img src="{{prefix}}img/collection.webp" alt="" width="26" height="26"> <span data-i18n="collection">{{collection}}</span></button>
-          <button type="button" role="tab" id="tab-armory" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="armory"><img src="{{prefix}}img/gear.webp" alt="" width="26" height="26"> <span data-i18n="armory">{{armory}}</span></button>
-          <button type="button" role="tab" id="tab-stats" aria-controls="editor-page" aria-selected="false" tabindex="-1" data-page="stats"><img src="{{prefix}}img/stats.webp" alt="" width="26" height="26"> <span data-i18n="stats">{{stats}}</span></button>
-        </div>
-        <section id="editor-page" class="editor-page" role="tabpanel" aria-labelledby="tab-resources" tabindex="0"></section>
+        <nav class="panel navigation" data-i18n-aria="sections" aria-label="{{sections}}">
+          <p class="nav-group" data-i18n="general">{{general}}</p>
+          <button type="button" data-page="resources" aria-current="page"><img src="{{prefix}}img/resources.webp" alt="" width="26" height="26"> <span data-i18n="resources">{{resources}}</span></button>
+          <button type="button" data-page="profile"><img src="{{prefix}}img/performance-pass.webp" alt="" width="26" height="26"> <span data-i18n="profile">{{profile}}</span></button>
+          <p class="nav-group" data-i18n="dwarves">{{dwarves}}</p>
+          <button type="button" class="dwarf-driller" data-page="dwarf-driller"><img src="{{prefix}}img/driller.webp" alt="" width="26" height="26"> <span>Driller</span></button>
+          <button type="button" class="dwarf-engineer" data-page="dwarf-engineer"><img src="{{prefix}}img/engineer.webp" alt="" width="26" height="26"> <span>Engineer</span></button>
+          <button type="button" class="dwarf-gunner" data-page="dwarf-gunner"><img src="{{prefix}}img/gunner.webp" alt="" width="26" height="26"> <span>Gunner</span></button>
+          <button type="button" class="dwarf-scout" data-page="dwarf-scout"><img src="{{prefix}}img/scout.webp" alt="" width="26" height="26"> <span>Scout</span></button>
+          <p class="nav-group">Space Rig</p>
+          <button type="button" data-page="rig"><img src="{{prefix}}img/barley.webp" alt="" width="26" height="26"> <span data-i18n="spaceRigNav">{{spaceRigNav}}</span></button>
+        </nav>
+        <section id="editor-page" class="editor-page" aria-labelledby="page-title"></section>
+      </div>
+      <div class="save-bar panel">
+        <p id="change-summary"></p>
+        <button type="button" class="button primary" id="review" data-i18n="reviewDownload">{{reviewDownload}}</button>
       </div>
     </section>
   </main>

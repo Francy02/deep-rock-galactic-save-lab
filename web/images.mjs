@@ -7,7 +7,7 @@ export const resourceIcons = {
 };
 export const groupIcons = { currencies: "credits", minerals: "resources", brewing: "barley" };
 export const pageIcons = {
-  resources: "resources", progress: "level", forge: "forged", collection: "collection", armory: "gear", stats: "stats",
+  resources: "resources", profile: "performance-pass", rig: "barley",
 };
 export const promotionEmblems = 18;
 
