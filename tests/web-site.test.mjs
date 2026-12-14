@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import vm from "node:vm";
 import { chooseLocale, languages, localePath, messages, translate } from "../web/i18n.mjs";
 
 const output = process.env.WEB_DIST ?? "dist/web";
@@ -15,6 +16,38 @@ test("detects the browser language in preference order and falls back to English
   assert.equal(chooseLocale({ ...automatic, preferred: "FR", browserLanguages: ["it"] }), "fr");
   assert.equal(chooseLocale({ ...automatic, browserLanguages: ["ja-JP"] }), "en");
   assert.equal(chooseLocale({ pageLocale: "de", preferred: "it", browserLanguages: ["en-US"] }), "de");
+});
+
+test("the default page sends visitors to their language before drawing, like chooseLocale", () => {
+  const html = fs.readFileSync(path.join(output, "index.html"), "utf8");
+  const tag = html.match(/<script src="\.\/language\.js" data-locales="([^"]+)"><\/script>/);
+  assert.ok(tag, "language.js is loaded by the default page");
+  assert.ok(html.indexOf(tag[0]) < html.indexOf('rel="stylesheet"'), "it runs before styles and body");
+  for (const locale of Object.keys(languages).filter((code) => code !== "en")) {
+    assert.doesNotMatch(fs.readFileSync(path.join(output, localePath(locale), "index.html"), "utf8"), /language\.js/);
+  }
+  const code = fs.readFileSync(path.join(output, "language.js"), "utf8");
+  const page = "https://example.test/lab/";
+  const run = (preferred, browserLanguages) => {
+    let target = null;
+    vm.runInNewContext(code, {
+      URL,
+      document: { currentScript: { src: `${page}language.js`, dataset: { locales: tag[1] } } },
+      localStorage: { getItem: () => preferred ?? null },
+      navigator: { languages: browserLanguages, language: browserLanguages[0] },
+      location: { search: "?x=1", hash: "#top", replace: (url) => { target = url; } },
+    });
+    return target;
+  };
+  const cases = [
+    [undefined, ["ja-JP", "it-IT", "en-US"]], [undefined, ["pt-PT"]], ["FR", ["it"]],
+    [undefined, ["ja-JP"]], ["en", ["it-IT"]], [undefined, ["en-GB", "de"]],
+  ];
+  for (const [preferred, browserLanguages] of cases) {
+    const expected = chooseLocale({ pageLocale: "en", automatic: true, preferred, browserLanguages });
+    const target = run(preferred, browserLanguages);
+    assert.equal(target, expected === "en" ? null : `${page}${localePath(expected)}?x=1#top`, String(browserLanguages));
+  }
 });
 
 test("the translations cover the complete interface and use the same parameters", () => {
